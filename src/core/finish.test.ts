@@ -54,8 +54,8 @@ describe("Coins", () => {
     const events = runFor(run, 3.5);
 
     expect(events).toEqual([
-      { type: "coinCollected", coin: 0 },
-      { type: "coinCollected", coin: 1 },
+      { type: "coinCollected", coinIndex: 0 },
+      { type: "coinCollected", coinIndex: 1 },
     ]);
     expect(run.state.coinsCollected).toBe(2);
     expect(run.coins.map((c) => c.collected)).toEqual([true, true]);
@@ -68,6 +68,16 @@ describe("Coins", () => {
     runFor(run, 2.5);
 
     expect(run.state.coinsCollected).toBe(0);
+  });
+
+  it("updates progress on the Respawn itself", () => {
+    const run = startRun(level({ walled: false }), { tuning: { sideSpeed: 4 } });
+    runFor(run, 2.5);
+
+    for (let i = 0; i < 1000 && !run.events.some((e) => e.type === "respawn"); i++) run.step(1 / 120, { steer: 1 });
+
+    expect(run.events.some((e) => e.type === "respawn")).toBe(true);
+    expect(run.state.progress).toBeCloseTo(run.state.distance / 100, 6);
   });
 
   it("keeps Coins collected before a Fall collected after the Respawn, so they cannot be collected twice", () => {
@@ -120,6 +130,22 @@ describe("Stars", () => {
     const run = startRun(level());
 
     expect(finishedResult(run, [])).toMatchObject({ coinsTotal: 0, stars: 3 });
+  });
+
+  it("earns only the finish Star with too few Coins and Health lost", () => {
+    const run = startRun(level({ coins: tenCoins, obstacles: [{ kind: "block", at: 5, offset: 0, width: 6 }] }), { tuning: { sideSpeed: 6 } });
+    const events = runFor(run, 0.75);
+    events.push(...runFor(run, 0.5, { steer: 1 })); // wide of every Coin from here on
+
+    expect(finishedResult(run, events)).toMatchObject({ coinsCollected: 0, healthLost: 1, stars: 1 });
+  });
+
+  it("withholds the no-Health-lost Star after a Fall", () => {
+    const run = startRun(level({ walled: false, coins: tenCoins }), { tuning: { sideSpeed: 4 } });
+    const events = runFor(run, 6); // collects every Coin
+    events.push(...runFor(run, 1.5, { steer: 1 })); // off the open Edge
+
+    expect(finishedResult(run, events)).toMatchObject({ coinsCollected: 10, healthLost: 1, stars: 2 });
   });
 
   it("withholds the no-Health-lost Star after a Hit", () => {

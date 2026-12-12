@@ -86,7 +86,7 @@ A pickup placed along the Track that adds to the Run's score.
 _Avoid_: Gem, token
 
 **Star**:
-A per-Level reward, up to three: one for reaching the Finish Line, one for collecting at least 80% of the Coins, and one for losing no Health. A Hit absorbed by a Shield does not count as losing Health.
+A per-Level reward, up to three: one for reaching the Finish Line, one for collecting at least 80% of the Coins (a Level with no Coins always gives it), and one for losing no Health. A Hit absorbed by a Shield does not count as losing Health.
 _Avoid_: Medal, rating
 
 **Power-up**:

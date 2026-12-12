@@ -41,7 +41,7 @@ export type RunEvent =
   | { type: "hit"; obstacle: ObstacleKind }
   | { type: "fall"; cause: FallCause }
   | { type: "respawn" }
-  | { type: "coinCollected"; coin: number }
+  | { type: "coinCollected"; coinIndex: number }
   | { type: "failed" }
   | { type: "finished"; result: RunResult };
 
@@ -61,7 +61,7 @@ export interface Run {
   readonly track: Track;
   /** Distance along the Track of the Finish Line, in metres. */
   readonly finishLine: number;
-  /** Every Coin on the Track, in order along it; `collected` shows which are gone. The `coin` in a `coinCollected` event is an index into this. */
+  /** Every Coin on the Track, in order along it; `collected` shows which are gone. A `coinCollected` event's `coinIndex` is an index into this. */
   readonly coins: readonly Readonly<Coin>[];
   /** Every Obstacle on the Track, in order along it. */
   readonly obstacles: readonly Obstacle[];
@@ -150,7 +150,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
 
     collectCoins();
 
-    state.progress = Math.min(1, state.distance / finishLine);
+    updateProgress();
+    // The finish is checked before Hits: an Obstacle on the Finish Line cannot cost Health.
     if (state.distance >= finishLine) {
       state.status = "finished";
       events.push({ type: "finished", result: result() });
@@ -162,6 +163,10 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
       events.push({ type: "hit", obstacle: hitObstacle.kind });
       if (loseHealth()) state.invulnerableFor = tuning.invulnerabilityDuration;
     }
+  }
+
+  function updateProgress(): void {
+    state.progress = Math.min(1, state.distance / finishLine);
   }
 
   function result(): RunResult {
@@ -178,7 +183,7 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
       if (!coin.collected && overlaps(runner, coinBox(coin, tuning))) {
         coin.collected = true;
         state.coinsCollected += 1;
-        events.push({ type: "coinCollected", coin: index });
+        events.push({ type: "coinCollected", coinIndex: index });
       }
     });
   }
@@ -214,6 +219,7 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     state.move = null;
     state.bodyHeight = tuning.runnerHeight;
     state.invulnerableFor = tuning.invulnerabilityDuration;
+    updateProgress();
     events.push({ type: "respawn" });
   }
 

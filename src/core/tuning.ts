@@ -64,6 +64,6 @@ export const defaultTuning: Tuning = {
   gapRespawnLeadTime: 1.5,
   respawnClearance: 2,
   coinSize: 0.6,
-  coinHeight: 1,
   coinStarShare: 0.8,
+  coinHeight: 1,
 };

@@ -55,8 +55,8 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
       <h1>Run failed</h1>
       ${buttons}
     </div>
-    <div class="hud-screen hud-finished" role="dialog" aria-label="Level complete">
-      <h1>Level complete</h1>
+    <div class="hud-screen hud-finished" role="dialog" aria-label="Level cleared">
+      <h1>Level cleared</h1>
       <div class="hud-stars" aria-label="Stars"></div>
       <p class="hud-result-coins"></p>
       ${buttons}
@@ -100,7 +100,7 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
     update(state, coinsTotal) {
       if (state.health !== shownHealth) {
         shownHealth = state.health;
-        health.innerHTML = Array.from({ length: maxHealth }, (_, i) => (i < state.health ? "♥" : `<span class="lost">♥</span>`)).join("");
+        health.innerHTML = pips("♥", state.health, maxHealth, "lost");
       }
       const percent = Math.round(state.progress * 100);
       if (percent !== shownProgress) {
@@ -120,7 +120,7 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
       }
     },
     showResult(result) {
-      stars.innerHTML = [1, 2, 3].map((n) => (n <= result.stars ? "★" : `<span class="missed">★</span>`)).join("");
+      stars.innerHTML = pips("★", result.stars, 3, "missed");
       stars.setAttribute("aria-label", `${result.stars} of 3 Stars`);
       resultCoins.textContent = `Coins: ${result.coinsCollected} / ${result.coinsTotal}`;
       showScreen(finished);
@@ -130,4 +130,9 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
       showScreen(null);
     },
   };
+}
+
+/** `total` copies of `glyph`, the first `filled` plain and the rest dimmed with the `dimClass` class. */
+function pips(glyph: string, filled: number, total: number, dimClass: string): string {
+  return Array.from({ length: total }, (_, i) => (i < filled ? glyph : `<span class="${dimClass}">${glyph}</span>`)).join("");
 }

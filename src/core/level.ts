@@ -61,6 +61,7 @@ export interface ObstaclePattern {
 
 /** One Coin in an Obstacle Pattern, positioned relative to where the pattern starts. */
 export interface CoinSpec {
+  /** Distance from the start of the pattern, in metres. */
   at: number;
   /** Sideways position across the Track, in metres; positive is right. */
   offset: number;
