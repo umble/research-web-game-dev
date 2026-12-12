@@ -21,7 +21,7 @@ export interface RunState extends TrackPosition {
   move: MoveName | null;
   /** Height of the Runner's body (its collision box), in metres. Lower while sliding. */
   bodyHeight: number;
-  /** Hits the Runner can still take; the Run fails at 0. */
+  /** How much damage the Runner can still take this Run; the Run fails at 0. */
   health: number;
   /** Seconds of invulnerability left after a Hit; 0 when the Runner can be hit. */
   invulnerableFor: number;

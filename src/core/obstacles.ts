@@ -1,10 +1,9 @@
 import type { ObstacleKind, ObstacleSpec, PatternPlacement } from "./level";
 import type { Tuning } from "./tuning";
 
-/** An Obstacle's box in Track coordinates, resolved from its pattern placement. */
-export interface Obstacle {
-  kind: ObstacleKind;
-  /** Distance along the Track where the Obstacle starts, in metres. */
+/** A box in Track coordinates, used for collision checks. */
+export interface TrackBox {
+  /** Distance along the Track where the box starts, in metres. */
   distance: number;
   /** How far it extends along the Track, in metres. */
   depth: number;
@@ -16,14 +15,9 @@ export interface Obstacle {
   top: number;
 }
 
-/** A box in Track coordinates, used for collision checks. */
-export interface TrackBox {
-  distance: number;
-  depth: number;
-  left: number;
-  right: number;
-  bottom: number;
-  top: number;
+/** An Obstacle's box in Track coordinates, resolved from its pattern placement. */
+export interface Obstacle extends TrackBox {
+  kind: ObstacleKind;
 }
 
 /** Turn a Level's pattern placements into Obstacle boxes, in order along the Track. */

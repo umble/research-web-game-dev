@@ -37,18 +37,21 @@ window.addEventListener("resize", () => {
   cameraRig.camera.updateProjectionMatrix();
 });
 
-function restart(): void {
-  run = startRun(level, { tuning });
-  keyboard = noKeys;
+/** Show the current Run from its start, with the camera snapped into place. */
+function showRunStart(): void {
   world.update(run.state);
   cameraRig.snap(world.cameraTarget);
   hud.update(run.state);
 }
 
+function restart(): void {
+  run = startRun(level, { tuning });
+  keyboard = noKeys;
+  showRunStart();
+}
+
 const hud = createHud(container, tuning.startingHealth, restart);
-world.update(run.state);
-cameraRig.snap(world.cameraTarget);
-hud.update(run.state);
+showRunStart();
 
 const MAX_FRAME_DT = 0.1;
 let last = performance.now();

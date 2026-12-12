@@ -12,14 +12,14 @@ function levelWith(obstacles: ObstacleSpec[]): Level {
   };
 }
 
-const none = { steer: 0 };
+const noInput = { steer: 0 };
 
 describe("Obstacles and Hits", () => {
   it("running into a Block is a Hit: it costs 1 Health and makes the Runner invulnerable", () => {
     const run = startRun(levelWith([{ kind: "block", at: 20, offset: 0, width: 2 }]));
     expect(run.state.health).toBe(3);
 
-    run.step(2.5, none);
+    run.step(2.5, noInput);
 
     expect(run.state.health).toBe(2);
     expect(run.state.invulnerableFor).toBeGreaterThan(0);
@@ -30,7 +30,7 @@ describe("Obstacles and Hits", () => {
 
     const events = [];
     for (let i = 0; i < 25; i++) {
-      run.step(0.1, none);
+      run.step(0.1, noInput);
       events.push(...run.events);
     }
 
@@ -41,7 +41,7 @@ describe("Obstacles and Hits", () => {
     const run = startRun(levelWith([{ kind: "block", at: 20, offset: 0, width: 2 }]), { tuning: { sideSpeed: 6 } });
 
     run.step(0.5, { steer: 1 }); // 3 m to the right: clear of the Block's right side at 1 m
-    run.step(2.5, none);
+    run.step(2.5, noInput);
 
     expect(run.state.health).toBe(3);
   });
@@ -50,11 +50,11 @@ describe("Obstacles and Hits", () => {
     const barrier = levelWith([{ kind: "barrier", at: 20 }]);
 
     const ranIntoIt = startRun(barrier);
-    ranIntoIt.step(3, none);
+    ranIntoIt.step(3, noInput);
     expect(ranIntoIt.state.health).toBe(2);
 
     const jumped = startRun(barrier);
-    jumped.step(1.7, none);
+    jumped.step(1.7, noInput);
     jumped.step(1.3, { steer: 0, move: "jump" });
     expect(jumped.state.health).toBe(3);
   });
@@ -63,11 +63,11 @@ describe("Obstacles and Hits", () => {
     const overhead = levelWith([{ kind: "overhead", at: 20 }]);
 
     const ranIntoIt = startRun(overhead);
-    ranIntoIt.step(3, none);
+    ranIntoIt.step(3, noInput);
     expect(ranIntoIt.state.health).toBe(2);
 
     const slid = startRun(overhead);
-    slid.step(1.7, none);
+    slid.step(1.7, noInput);
     slid.step(1.3, { steer: 0, move: "slide" });
     expect(slid.state.health).toBe(3);
   });
@@ -75,7 +75,7 @@ describe("Obstacles and Hits", () => {
   it("jumping cannot clear a Block: it is too tall", () => {
     const run = startRun(levelWith([{ kind: "block", at: 20, offset: 0, width: 2 }]));
 
-    run.step(1.7, none);
+    run.step(1.7, noInput);
     run.step(1.3, { steer: 0, move: "jump" });
 
     expect(run.state.health).toBe(2);
@@ -91,10 +91,10 @@ describe("Obstacles and Hits", () => {
       ]),
     );
 
-    run.step(3.5, none);
+    run.step(3.5, noInput);
     expect(run.state.health).toBe(2);
 
-    run.step(1.5, none);
+    run.step(1.5, noInput);
     expect(run.state.health).toBe(1);
   });
 
@@ -107,14 +107,14 @@ describe("Obstacles and Hits", () => {
       ]),
     );
 
-    run.step(7, none);
+    run.step(7, noInput);
 
     expect(run.state.health).toBe(0);
     expect(run.state.status).toBe("failed");
     expect(run.events).toContainEqual({ type: "failed" });
 
     const stoppedAt = run.state.distance;
-    run.step(1, none);
+    run.step(1, noInput);
     expect(run.state.distance).toBe(stoppedAt);
     expect(run.events).toEqual([]);
   });
@@ -135,5 +135,28 @@ describe("Obstacles and Hits", () => {
       ["barrier", 300],
       ["overhead", 315],
     ]);
+  });
+
+  it("the wrong Move does not get past: sliding into a Barrier and jumping into an Overhead are Hits", () => {
+    const slidIntoBarrier = startRun(levelWith([{ kind: "barrier", at: 20 }]));
+    slidIntoBarrier.step(1.7, noInput);
+    slidIntoBarrier.step(1.3, { steer: 0, move: "slide" });
+    expect(slidIntoBarrier.state.health).toBe(2);
+
+    const jumpedIntoOverhead = startRun(levelWith([{ kind: "overhead", at: 20 }]));
+    jumpedIntoOverhead.step(1.7, noInput);
+    jumpedIntoOverhead.step(1.3, { steer: 0, move: "jump" });
+    expect(jumpedIntoOverhead.state.health).toBe(2);
+  });
+
+  it("full-width Obstacles cannot be steered around", () => {
+    const run = startRun(levelWith([{ kind: "barrier", at: 20 }, { kind: "overhead", at: 40 }]), { tuning: { sideSpeed: 6 } });
+
+    run.step(0.5, { steer: 1 }); // as far right as the Track allows
+    run.step(1.5, noInput);
+    expect(run.state.health).toBe(2);
+
+    run.step(2, noInput);
+    expect(run.state.health).toBe(1);
   });
 });
