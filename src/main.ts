@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { startRun } from "./core/run";
 import { defaultTuning } from "./core/tuning";
-import type { RunInput } from "./core/run";
+import { mergeKeyboardAndTouch } from "./input/input";
 import { isGameKey, noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./input/keyboard";
 import { noTouch, takeTouchInput, touchEnd, touchMove, touchStart, type TouchPoint, type TouchState } from "./input/touch";
 import { devLevel } from "./levels/devLevel";
@@ -30,10 +30,7 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
   keyboard = releaseKey(keyboard, e.code);
 });
-window.addEventListener("blur", () => {
-  keyboard = noKeys;
-  touch = noTouch;
-});
+window.addEventListener("blur", clearInput);
 
 // Touch: one finger at a time steers by dragging and flicks for Moves. The canvas takes no browser gestures.
 let touch: TouchState = noTouch;
@@ -57,6 +54,13 @@ const endTouch = (e: PointerEvent) => {
 };
 canvas.addEventListener("pointerup", endTouch);
 canvas.addEventListener("pointercancel", endTouch);
+
+/** Forget every key and finger, so nothing held carries over (into a new Run, a pause, or another window). */
+function clearInput(): void {
+  keyboard = noKeys;
+  touch = noTouch;
+  touchId = null;
+}
 window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   cameraRig.camera.aspect = window.innerWidth / window.innerHeight;
@@ -73,8 +77,7 @@ function showRunStart(): void {
 
 function restart(): void {
   run = startRun(level, { tuning });
-  keyboard = noKeys;
-  touch = noTouch;
+  clearInput();
   showRunStart();
 }
 
@@ -83,20 +86,11 @@ const hud = createHud(container, tuning.startingHealth, {
   retry: restart,
   pauseChanged(pause) {
     paused = pause;
-    keyboard = noKeys;
-    touch = noTouch;
-    touchId = null;
+    clearInput();
   },
 });
 if (window.matchMedia("(pointer: coarse)").matches) hud.showTouchControls();
 showRunStart();
-
-/** Keyboard and touch together: a held steering key wins over a drag, and either can request a Move. */
-function combine(keys: RunInput, finger: RunInput): RunInput {
-  const steer = keys.steer !== 0 ? keys.steer : finger.steer;
-  const move = keys.move ?? finger.move;
-  return move ? { steer, move } : { steer };
-}
 
 const MAX_FRAME_DT = 0.1;
 let last = performance.now();
@@ -107,9 +101,9 @@ renderer.setAnimationLoop((now) => {
   keyboard = fromKeys.keyboard;
   const fromTouch = takeTouchInput(touch);
   touch = fromTouch.touch;
-  if (!paused) run.step(dt, combine(fromKeys.input, fromTouch.input));
+  if (!paused) run.step(dt, mergeKeyboardAndTouch(fromKeys.input, fromTouch.input));
   for (const event of run.events) if (event.type === "finished") hud.showResult(event.result);
-  world.update(run.state, run.coins, dt);
+  world.update(run.state, run.coins, paused ? 0 : dt);
   cameraRig.update(world.cameraTarget, dt);
   hud.update(run.state, run.coins.length);
   renderer.render(world.scene, cameraRig.camera);

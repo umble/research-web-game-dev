@@ -1,5 +1,6 @@
 import { jump, slide, type MoveName } from "../core/moves";
 import type { RunInput } from "../core/run";
+import { runInput } from "./input";
 
 /** What the keyboard knows: keys held down (by `KeyboardEvent.code`) and a Move pressed but not yet used. */
 export interface KeyboardState {
@@ -41,6 +42,5 @@ export function releaseKey(keyboard: KeyboardState, code: string): KeyboardState
 export function takeInput(keyboard: KeyboardState): { input: RunInput; keyboard: KeyboardState } {
   const isHeld = (keys: ReadonlySet<string>) => [...keyboard.held].some((code) => keys.has(code));
   const steer = (isHeld(steerRightKeys) ? 1 : 0) - (isHeld(steerLeftKeys) ? 1 : 0);
-  const input: RunInput = keyboard.requestedMove ? { steer, move: keyboard.requestedMove } : { steer };
-  return { input, keyboard: { held: keyboard.held } };
+  return { input: runInput(steer, keyboard.requestedMove), keyboard: { held: keyboard.held } };
 }

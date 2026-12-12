@@ -40,6 +40,10 @@ describe("touch steering", () => {
     expect(inputOf(gesture(at(130, 300, 0.1), at(90, 300, 0.4))).steer).toBeCloseTo(-0.2);
   });
 
+  it("gives full steer at exactly the full-steer distance", () => {
+    expect(inputOf(gesture(at(150, 300, 0.2))).steer).toBe(1);
+  });
+
   it("ignores sideways movement below the drag start distance", () => {
     expect(inputOf(gesture(at(109, 300, 0.2))).steer).toBe(0);
   });
@@ -84,7 +88,15 @@ describe("touch flicks", () => {
   });
 
   it("counts a flick of exactly the minimum speed", () => {
-    expect(inputOf(gesture(at(100, 260, 0.1))).move).toBe("jump"); // 40 px in 0.1 s = 400 px/s
+    expect(inputOf(gesture(at(100, 220, 0.2))).move).toBe("jump"); // 80 px in 0.2 s = 400 px/s
+  });
+
+  it("does not flick just under the minimum speed", () => {
+    expect(inputOf(gesture(at(100, 221, 0.2))).move).toBeUndefined(); // 79 px in 0.2 s
+  });
+
+  it("counts a flick at exactly the flick time", () => {
+    expect(inputOf(gesture(at(100, 150, 0.25))).move).toBe("jump");
   });
 
   it("does not flick after the flick time is up, even at speed", () => {
@@ -104,6 +116,16 @@ describe("telling flicks from drags", () => {
 
   it("treats a mostly vertical movement as a flick, not a drag", () => {
     expect(inputOf(gesture(at(130, 255, 0.1)))).toEqual({ steer: 0, move: "jump" });
+  });
+
+  it("treats an exactly diagonal movement as a drag", () => {
+    expect(inputOf(gesture(at(150, 250, 0.1)))).toEqual({ steer: 1 });
+  });
+
+  it("starts steering after a slow vertical drift once the flick time is up", () => {
+    // Drifting 30 px down too slowly to flick, then sideways by less than that drift.
+    const touch = gesture(at(100, 330, 0.4), at(120, 330, 0.5));
+    expect(inputOf(touch).steer).toBeCloseTo(0.4);
   });
 
   it("does not flick once the finger is dragging", () => {

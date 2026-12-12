@@ -1,6 +1,7 @@
 import { jump, slide, type MoveName } from "../core/moves";
 import type { RunInput } from "../core/run";
 import type { Tuning } from "../core/tuning";
+import { runInput } from "./input";
 
 /** Where a finger is: CSS pixels with y growing downward, and a time in seconds. */
 export interface TouchPoint {
@@ -11,7 +12,8 @@ export interface TouchPoint {
 
 /**
  * What one finger is doing. A touch starts `undecided`; the first movement past a threshold makes it
- * a `drag` (steering) or a `flick` (a Move), and it stays that until the finger lifts.
+ * a `drag` (steering) or a `flick` (a Move), and it stays that until the finger lifts: to Jump while
+ * steering, the player lifts the finger and flicks.
  */
 export interface TouchState {
   readonly gesture: "none" | "undecided" | "drag" | "flick";
@@ -41,8 +43,12 @@ export function touchMove(touch: TouchState, point: TouchPoint, tuning: TouchTun
 
   const flick = flickMove(touch.start, point, tuning);
   if (flick) return { ...touch, gesture: "flick", requestedMove: flick };
+  // Mostly sideways is a drag; so is any sideways movement once the touch is too old to be a flick.
   const dy = point.y - touch.start.y;
-  if (Math.abs(dx) >= tuning.touchDragStartDistance && Math.abs(dx) >= Math.abs(dy)) return { ...touch, gesture: "drag", steer: steerFor(dx, tuning) };
+  const tooLateToFlick = point.time - touch.start.time > tuning.touchFlickMaxTime;
+  if (Math.abs(dx) >= tuning.touchDragStartDistance && (Math.abs(dx) >= Math.abs(dy) || tooLateToFlick)) {
+    return { ...touch, gesture: "drag", steer: steerFor(dx, tuning) };
+  }
   return touch;
 }
 
@@ -54,8 +60,7 @@ export function touchEnd(touch: TouchState, point: TouchPoint, tuning: TouchTuni
 
 /** The input for the next simulation step, and the touch with the requested Move used up. */
 export function takeTouchInput(touch: TouchState): { input: RunInput; touch: TouchState } {
-  const input: RunInput = touch.requestedMove ? { steer: touch.steer, move: touch.requestedMove } : { steer: touch.steer };
-  return { input, touch: { gesture: touch.gesture, start: touch.start, steer: touch.steer } };
+  return { input: runInput(touch.steer, touch.requestedMove), touch: { gesture: touch.gesture, start: touch.start, steer: touch.steer } };
 }
 
 function steerFor(dx: number, tuning: TouchTuning): number {

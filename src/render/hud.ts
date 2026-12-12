@@ -12,7 +12,7 @@ export interface Hud {
   showTouchControls(): void;
 }
 
-export interface HudActions {
+export interface HudCallbacks {
   /** Start the Level again: from Retry, and from Play on the placeholder menu screen. */
   retry(): void;
   /** The player paused or resumed the Run. */
@@ -48,7 +48,7 @@ const buttons = `
     <button type="button" class="secondary" data-action="menu">Menu</button>
   </div>`;
 
-export function createHud(container: HTMLElement, maxHealth: number, actions: HudActions): Hud {
+export function createHud(container: HTMLElement, maxHealth: number, callbacks: HudCallbacks): Hud {
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
@@ -99,7 +99,7 @@ export function createHud(container: HTMLElement, maxHealth: number, actions: Hu
     button.addEventListener("click", () => {
       if (button.dataset.action === "menu") showScreen(menu);
       else if (button.dataset.action === "resume") setPaused(false);
-      else actions.retry();
+      else callbacks.retry();
     });
   }
   pauseButton.addEventListener("click", () => setPaused(true));
@@ -109,18 +109,18 @@ export function createHud(container: HTMLElement, maxHealth: number, actions: Hu
   let shownCoins = "";
   let shownFailed = false;
   let touchControls = false;
-  let running = true;
+  let shownRunning = true;
   let isPaused = false;
 
   function setPaused(pause: boolean): void {
     isPaused = pause;
     showScreen(pause ? paused : null);
     updatePauseButton();
-    actions.pauseChanged(pause);
+    callbacks.pauseChanged(pause);
   }
 
   function updatePauseButton(): void {
-    pauseButton.style.display = touchControls && running && !isPaused ? "block" : "none";
+    pauseButton.style.display = touchControls && shownRunning && !isPaused ? "block" : "none";
   }
 
   /** Show one of the full screens, or none, and focus its first button. */
@@ -146,8 +146,8 @@ export function createHud(container: HTMLElement, maxHealth: number, actions: Hu
         shownCoins = coinText;
         coins.textContent = coinText;
       }
-      if ((state.status === "running") !== running) {
-        running = state.status === "running";
+      if ((state.status === "running") !== shownRunning) {
+        shownRunning = state.status === "running";
         updatePauseButton();
       }
       const isFailed = state.status === "failed";
