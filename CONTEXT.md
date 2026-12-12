@@ -86,9 +86,22 @@ A pickup placed along the Track that adds to the Run's score.
 _Avoid_: Gem, token
 
 **Star**:
-A per-Level reward, up to three: one for reaching the Finish Line, one for collecting most of the Coins, and one for losing no Health.
+A per-Level reward, up to three: one for reaching the Finish Line, one for collecting at least 80% of the Coins, and one for losing no Health. A Hit absorbed by a Shield does not count as losing Health.
 _Avoid_: Medal, rating
 
 **Power-up**:
 A pickup on the Track that gives the Runner a temporary or one-off benefit, such as more speed.
 _Avoid_: Boost (unless that is the Power-up's name), item, bonus
+
+**Shield**:
+A Power-up that absorbs the next Hit. It does not protect against a Fall.
+
+**Heal**:
+A Power-up that restores 1 Health, up to the maximum.
+
+**Magnet**:
+A Power-up that pulls nearby Coins to the Runner for a short time.
+
+**Boost**:
+A Power-up that makes the Runner faster for a short time and lets it smash through Barriers, Overheads and Blocks. It does not protect against a Fall.
+_Avoid_: Speed-up, dash
