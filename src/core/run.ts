@@ -2,7 +2,7 @@ import type { Level } from "./level";
 import { defaultTuning, type Tuning } from "./tuning";
 
 /** What the player asks the Runner to do during one step. */
-export interface RunActions {
+export interface RunInput {
   /** Sideways steering, from -1 (full left) to 1 (full right). */
   steer: number;
 }
@@ -20,7 +20,7 @@ export interface RunState {
 export interface Run {
   readonly state: Readonly<RunState>;
   /** Advance the Run by `dt` seconds of real time. */
-  step(dt: number, actions: RunActions): void;
+  step(dt: number, input: RunInput): void;
 }
 
 export interface RunOptions {
@@ -42,8 +42,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
 
   return {
     state,
-    step(dt, actions) {
-      steer = clamp(actions.steer, -1, 1);
+    step(dt, input) {
+      steer = clamp(input.steer, -1, 1);
       accumulator += dt;
       while (accumulator >= tuning.fixedDt - 1e-9) {
         tick(tuning.fixedDt);

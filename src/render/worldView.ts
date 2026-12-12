@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import type { Level } from "../core/level";
 import type { RunState } from "../core/run";
+import type { Tuning } from "../core/tuning";
 import type { CameraTarget } from "./cameraRig";
 
 const RUNNER_HEIGHT = 1.6;
-const RUNNER_WIDTH = 0.8;
 const MARKER_SPACING = 10;
 
 /** The 3D scene for one Level: Track and Runner. It only reads Run state. */
@@ -20,7 +20,7 @@ export interface WorldView {
  * Straight Track for now: distance runs along -Z and offset along +X.
  * Ticket 2 replaces this with the core's Track-to-world conversion.
  */
-export function createWorldView(level: Level): WorldView {
+export function createWorldView(level: Level, tuning: Tuning): WorldView {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8ec5ff");
   scene.fog = new THREE.Fog("#8ec5ff", 60, 180);
@@ -42,14 +42,14 @@ export function createWorldView(level: Level): WorldView {
   const markerGeometry = new THREE.BoxGeometry(width, 0.02, 0.4);
   const markerMaterial = new THREE.MeshStandardMaterial({ color: "#e8e8e8" });
   const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, Math.floor(length / MARKER_SPACING));
-  const m = new THREE.Matrix4();
+  const markerMatrix = new THREE.Matrix4();
   for (let i = 0; i < markers.count; i++) {
-    markers.setMatrixAt(i, m.makeTranslation(0, 0.01, -i * MARKER_SPACING));
+    markers.setMatrixAt(i, markerMatrix.makeTranslation(0, 0.01, -i * MARKER_SPACING));
   }
   scene.add(markers);
 
   const runner = new THREE.Mesh(
-    new THREE.BoxGeometry(RUNNER_WIDTH, RUNNER_HEIGHT, RUNNER_WIDTH),
+    new THREE.BoxGeometry(tuning.runnerWidth, RUNNER_HEIGHT, tuning.runnerWidth),
     new THREE.MeshStandardMaterial({ color: "#ff7a1a" }),
   );
   scene.add(runner);

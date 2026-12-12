@@ -1,4 +1,4 @@
-import type { RunActions } from "../core/run";
+import type { RunInput } from "../core/run";
 
 /** The set of keys currently held down, by `KeyboardEvent.code`. */
 export type HeldKeys = ReadonlySet<string>;
@@ -18,8 +18,8 @@ export function releaseKey(held: HeldKeys, code: string): HeldKeys {
   return next;
 }
 
-/** Turn the held keys into the actions for the next simulation step. */
-export function actionsFromKeys(held: HeldKeys): RunActions {
+/** Turn the held keys into the input for the next simulation step. */
+export function inputFromKeys(held: HeldKeys): RunInput {
   const left = [...held].some((code) => steerLeftKeys.has(code));
   const right = [...held].some((code) => steerRightKeys.has(code));
   return { steer: (right ? 1 : 0) - (left ? 1 : 0) };

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { startRun } from "./core/run";
-import { actionsFromKeys, noKeysHeld, pressKey, releaseKey, type HeldKeys } from "./input/keyboard";
+import { defaultTuning } from "./core/tuning";
+import { inputFromKeys, noKeysHeld, pressKey, releaseKey, type HeldKeys } from "./input/keyboard";
 import { devLevel } from "./levels/devLevel";
 import { createChaseCamera } from "./render/cameraRig";
 import { createWorldView } from "./render/worldView";
@@ -12,8 +13,9 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
 
 const level = devLevel;
-const run = startRun(level);
-const world = createWorldView(level);
+const tuning = defaultTuning;
+const run = startRun(level, { tuning });
+const world = createWorldView(level, tuning);
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
 let held: HeldKeys = noKeysHeld;
@@ -40,7 +42,7 @@ let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, MAX_FRAME_DT);
   last = now;
-  run.step(dt, actionsFromKeys(held));
+  run.step(dt, inputFromKeys(held));
   world.update(run.state);
   cameraRig.update(world.cameraTarget, dt);
   renderer.render(world.scene, cameraRig.camera);
