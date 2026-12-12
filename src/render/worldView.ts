@@ -4,7 +4,6 @@ import type { Track, TrackPosition } from "../core/track";
 import type { Tuning } from "../core/tuning";
 import type { CameraTarget } from "./cameraRig";
 
-const RUNNER_HEIGHT = 1.6;
 const MARKER_SPACING = 10;
 const MARKER_LENGTH = 0.4;
 /** How finely the Track mesh follows the curve, in metres. */
@@ -42,7 +41,8 @@ export function createWorldView(track: Track, tuning: Tuning): WorldView {
   scene.add(createMarkers(track));
 
   const runner = new THREE.Mesh(
-    new THREE.BoxGeometry(tuning.runnerWidth, RUNNER_HEIGHT, tuning.runnerWidth),
+    // Unit height, scaled each frame to the Runner's current body height.
+    new THREE.BoxGeometry(tuning.runnerWidth, 1, tuning.runnerWidth),
     new THREE.MeshStandardMaterial({ color: "#ff7a1a" }),
   );
   scene.add(runner);
@@ -54,8 +54,9 @@ export function createWorldView(track: Track, tuning: Tuning): WorldView {
     scene,
     cameraTarget,
     update(state) {
-      const body = track.toWorld({ ...state, height: state.height + RUNNER_HEIGHT / 2 });
+      const body = track.toWorld({ ...state, height: state.height + state.bodyHeight / 2 });
       runner.position.set(body.position.x, body.position.y, body.position.z);
+      runner.scale.y = state.bodyHeight;
       // Face along the Track's level heading, so the Runner stays upright on hills.
       lookTarget.set(body.position.x + body.heading.x, body.position.y, body.position.z + body.heading.z);
       runner.lookAt(lookTarget);

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { inputFromKeys, noKeysHeld, pressKey, releaseKey } from "./keyboard";
+import { noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./keyboard";
+
+function press(...codes: string[]): KeyboardState {
+  return codes.reduce(pressKey, noKeys);
+}
 
 describe("keyboard input", () => {
   it("does not steer when no keys are held", () => {
-    expect(inputFromKeys(noKeysHeld).steer).toBe(0);
+    expect(takeInput(noKeys).input.steer).toBe(0);
   });
 
   it.each([
@@ -12,25 +16,52 @@ describe("keyboard input", () => {
     ["KeyA", -1],
     ["ArrowLeft", -1],
   ])("steers while %s is held", (code, steer) => {
-    expect(inputFromKeys(pressKey(noKeysHeld, code)).steer).toBe(steer);
+    expect(takeInput(press(code)).input.steer).toBe(steer);
   });
 
   it("cancels out when steering left and right at once", () => {
-    const held = pressKey(pressKey(noKeysHeld, "KeyA"), "ArrowRight");
-    expect(inputFromKeys(held).steer).toBe(0);
+    expect(takeInput(press("KeyA", "ArrowRight")).input.steer).toBe(0);
   });
 
   it("stops steering when the key is released", () => {
-    const held = releaseKey(pressKey(noKeysHeld, "KeyD"), "KeyD");
-    expect(inputFromKeys(held).steer).toBe(0);
+    expect(takeInput(releaseKey(press("KeyD"), "KeyD")).input.steer).toBe(0);
   });
 
   it("keeps steering while one of two same-direction keys is still held", () => {
-    const held = releaseKey(pressKey(pressKey(noKeysHeld, "KeyD"), "ArrowRight"), "KeyD");
-    expect(inputFromKeys(held).steer).toBe(1);
+    expect(takeInput(releaseKey(press("KeyD", "ArrowRight"), "KeyD")).input.steer).toBe(1);
   });
 
   it("ignores keys that are not mapped", () => {
-    expect(inputFromKeys(pressKey(noKeysHeld, "KeyQ")).steer).toBe(0);
+    expect(takeInput(press("KeyQ")).input).toEqual({ steer: 0 });
+  });
+
+  it.each([
+    ["KeyW", "jump"],
+    ["ArrowUp", "jump"],
+    ["Space", "jump"],
+    ["KeyS", "slide"],
+    ["ArrowDown", "slide"],
+  ])("asks for a Move once when %s is pressed", (code, move) => {
+    const first = takeInput(press(code));
+    expect(first.input.move).toBe(move);
+
+    const next = takeInput(first.keyboard);
+    expect(next.input.move).toBeUndefined();
+  });
+
+  it("does not repeat a Move while the key is held down", () => {
+    const afterFirst = takeInput(press("Space")).keyboard;
+
+    const repeated = takeInput(pressKey(afterFirst, "Space"));
+
+    expect(repeated.input.move).toBeUndefined();
+  });
+
+  it("asks for the Move again after the key is released and pressed again", () => {
+    const afterFirst = takeInput(press("Space")).keyboard;
+
+    const again = takeInput(pressKey(releaseKey(afterFirst, "Space"), "Space"));
+
+    expect(again.input.move).toBe("jump");
   });
 });

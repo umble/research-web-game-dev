@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { startRun } from "./core/run";
 import { defaultTuning } from "./core/tuning";
-import { inputFromKeys, noKeysHeld, pressKey, releaseKey, type HeldKeys } from "./input/keyboard";
+import { noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./input/keyboard";
 import { devLevel } from "./levels/devLevel";
 import { createChaseCamera } from "./render/cameraRig";
 import { createWorldView } from "./render/worldView";
@@ -18,15 +18,17 @@ const run = startRun(level, { tuning });
 const world = createWorldView(run.track, tuning);
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
-let held: HeldKeys = noKeysHeld;
+const gameKeys = new Set(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+let keyboard: KeyboardState = noKeys;
 window.addEventListener("keydown", (e) => {
-  held = pressKey(held, e.code);
+  if (gameKeys.has(e.code)) e.preventDefault(); // stop the page scrolling
+  keyboard = pressKey(keyboard, e.code);
 });
 window.addEventListener("keyup", (e) => {
-  held = releaseKey(held, e.code);
+  keyboard = releaseKey(keyboard, e.code);
 });
 window.addEventListener("blur", () => {
-  held = noKeysHeld;
+  keyboard = noKeys;
 });
 window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -42,7 +44,9 @@ let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, MAX_FRAME_DT);
   last = now;
-  run.step(dt, inputFromKeys(held));
+  const taken = takeInput(keyboard);
+  keyboard = taken.keyboard;
+  run.step(dt, taken.input);
   world.update(run.state);
   cameraRig.update(world.cameraTarget, dt);
   renderer.render(world.scene, cameraRig.camera);

@@ -1,26 +1,41 @@
+import type { MoveName } from "../core/moves";
 import type { RunInput } from "../core/run";
 
-/** The set of keys currently held down, by `KeyboardEvent.code`. */
-export type HeldKeys = ReadonlySet<string>;
+/** What the keyboard knows: keys held down (by `KeyboardEvent.code`) and a Move pressed but not yet used. */
+export interface KeyboardState {
+  readonly held: ReadonlySet<string>;
+  readonly requestedMove?: MoveName;
+}
 
-export const noKeysHeld: HeldKeys = new Set();
+export const noKeys: KeyboardState = { held: new Set() };
 
 const steerLeftKeys = new Set(["KeyA", "ArrowLeft"]);
 const steerRightKeys = new Set(["KeyD", "ArrowRight"]);
+const moveKeys: ReadonlyMap<string, MoveName> = new Map([
+  ["KeyW", "jump"],
+  ["ArrowUp", "jump"],
+  ["Space", "jump"],
+  ["KeyS", "slide"],
+  ["ArrowDown", "slide"],
+]);
 
-export function pressKey(held: HeldKeys, code: string): HeldKeys {
-  return new Set(held).add(code);
+/** A key went down. Auto-repeat of a key already held changes nothing, so Moves fire once per press. */
+export function pressKey(keyboard: KeyboardState, code: string): KeyboardState {
+  if (keyboard.held.has(code)) return keyboard;
+  const held = new Set(keyboard.held).add(code);
+  return { held, requestedMove: moveKeys.get(code) ?? keyboard.requestedMove };
 }
 
-export function releaseKey(held: HeldKeys, code: string): HeldKeys {
-  const next = new Set(held);
-  next.delete(code);
-  return next;
+export function releaseKey(keyboard: KeyboardState, code: string): KeyboardState {
+  const held = new Set(keyboard.held);
+  held.delete(code);
+  return { ...keyboard, held };
 }
 
-/** Turn the held keys into the input for the next simulation step. */
-export function inputFromKeys(held: HeldKeys): RunInput {
-  const left = [...held].some((code) => steerLeftKeys.has(code));
-  const right = [...held].some((code) => steerRightKeys.has(code));
-  return { steer: (right ? 1 : 0) - (left ? 1 : 0) };
+/** The input for the next simulation step, and the keyboard with the requested Move used up. */
+export function takeInput(keyboard: KeyboardState): { input: RunInput; keyboard: KeyboardState } {
+  const isHeld = (keys: ReadonlySet<string>) => [...keyboard.held].some((code) => keys.has(code));
+  const steer = (isHeld(steerRightKeys) ? 1 : 0) - (isHeld(steerLeftKeys) ? 1 : 0);
+  const input: RunInput = keyboard.requestedMove ? { steer, move: keyboard.requestedMove } : { steer };
+  return { input, keyboard: { held: keyboard.held } };
 }
