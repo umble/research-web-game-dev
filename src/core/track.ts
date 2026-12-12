@@ -1,4 +1,4 @@
-import type { TrackDefinition, Vec3 } from "./level";
+import type { EdgeSide, SideWall, TrackDefinition, Vec3 } from "./level";
 
 /** A position on the Track, in Track coordinates. */
 export interface TrackPosition {
@@ -24,6 +24,10 @@ export interface Track {
   readonly length: number;
   /** Width of the Track, in metres. */
   readonly width: number;
+  /** Stretches of Edge with a Side Wall; every other Edge is open. */
+  readonly sideWalls: readonly SideWall[];
+  /** Whether that Edge has a Side Wall at this distance. */
+  hasSideWall(side: EdgeSide, distance: number): boolean;
   /** Convert a Track position into a world position and heading. */
   toWorld(position: TrackPosition): WorldPose;
 }
@@ -42,9 +46,15 @@ export function createTrack(definition: TrackDefinition): Track {
   const samples = sampleByDistance(definition.points);
   const length = samples[samples.length - 1]!.distance;
 
+  const sideWalls = definition.sideWalls ?? [];
+
   return {
     length,
     width: definition.width,
+    sideWalls,
+    hasSideWall(side, distance) {
+      return sideWalls.some((wall) => (wall.side === side || wall.side === "both") && wall.from <= distance && distance <= wall.to);
+    },
     toWorld({ distance, offset, height }) {
       const i = segmentIndexAt(samples, distance);
       const a = samples[i]!;

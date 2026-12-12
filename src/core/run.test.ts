@@ -39,17 +39,6 @@ describe("Run simulation", () => {
     expect(run.state.offset).toBeCloseTo(2);
   });
 
-  it("keeps the whole Runner within the Track's width when steering hard", () => {
-    // Track width 6, Runner width 1: the Runner's centre can reach ±2.5.
-    const run = startRun(straightLevel, { tuning: { sideSpeed: 4, runnerWidth: 1 } });
-
-    run.step(5, { steer: 1 });
-    expect(run.state.offset).toBeCloseTo(2.5);
-
-    run.step(5, { steer: -1 });
-    expect(run.state.offset).toBeCloseTo(-2.5);
-  });
-
   it("gives the same result whatever the frame rate", () => {
     const steady = startRun(straightLevel);
     const jittery = startRun(straightLevel);

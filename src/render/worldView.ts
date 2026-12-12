@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { ObstacleKind } from "../core/level";
+import type { EdgeSide, ObstacleKind } from "../core/level";
 import type { Obstacle } from "../core/obstacles";
 import type { RunState } from "../core/run";
 import type { Track, TrackPosition } from "../core/track";
@@ -11,11 +11,16 @@ const MARKER_LENGTH = 0.4;
 /** How finely the Track mesh follows the curve, in metres. */
 const MESH_STEP = 1;
 const TRACK_THICKNESS = 0.4;
+const SIDE_WALL_HEIGHT = 1.2;
+const SIDE_WALL_COLOUR = "#7d93b8";
+/** Open Edges get a bright edge line, so the player can see where they could Fall. */
+const OPEN_EDGE_COLOUR = "#f4f1e8";
+const OPEN_EDGE_LINE_WIDTH = 0.3;
 /** How fast the Runner blinks while invulnerable, in blinks per second. */
 const BLINK_RATE = 10;
 
 /** Each Obstacle kind has its own colour, so the player can tell from afar what it needs. */
-const OBSTACLE_COLOURS: Record<ObstacleKind, string> = {
+const OBSTACLE_COLOURS: Record<Exclude<ObstacleKind, "gap">, string> = {
   barrier: "#ffd23f",
   overhead: "#9b5de5",
   block: "#e63946",
@@ -48,9 +53,15 @@ export function createWorldView(track: Track, obstacles: readonly Obstacle[], tu
   ground.position.y = -3;
   scene.add(ground);
 
-  scene.add(createTrackMesh(track));
-  scene.add(createMarkers(track));
-  for (const obstacle of obstacles) scene.add(createObstacleMesh(track, obstacle));
+  const gaps: Range[] = obstacles.filter((o) => o.kind === "gap").map((o) => [o.distance, o.distance + o.depth]);
+  const solid = subtractRanges([[0, track.length]], gaps);
+  scene.add(createTrackMesh(track, solid));
+  scene.add(createMarkers(track, gaps));
+  scene.add(createSideWalls(track));
+  scene.add(createOpenEdgeLines(track, solid));
+  for (const obstacle of obstacles) {
+    if (obstacle.kind !== "gap") scene.add(createObstacleMesh(track, obstacle, OBSTACLE_COLOURS[obstacle.kind]));
+  }
 
   const runner = new THREE.Mesh(
     // Unit height, scaled each frame to the Runner's current body height.
@@ -81,7 +92,7 @@ export function createWorldView(track: Track, obstacles: readonly Obstacle[], tu
   };
 }
 
-function createObstacleMesh(track: Track, obstacle: Obstacle): THREE.Mesh {
+function createObstacleMesh(track: Track, obstacle: Obstacle, color: string): THREE.Mesh {
   const width = obstacle.right - obstacle.left;
   const height = obstacle.top - obstacle.bottom;
   const centre = track.toWorld({
@@ -91,7 +102,7 @@ function createObstacleMesh(track: Track, obstacle: Obstacle): THREE.Mesh {
   });
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(width, height, obstacle.depth),
-    new THREE.MeshStandardMaterial({ color: OBSTACLE_COLOURS[obstacle.kind] }),
+    new THREE.MeshStandardMaterial({ color }),
   );
   mesh.position.set(centre.position.x, centre.position.y, centre.position.z);
   mesh.lookAt(centre.position.x + centre.heading.x, centre.position.y, centre.position.z + centre.heading.z);
@@ -103,45 +114,102 @@ function toVector(track: Track, position: TrackPosition): THREE.Vector3 {
   return new THREE.Vector3(x, y, z);
 }
 
-/** A ribbon following the Track's curve, with sides so it reads as solid. */
-function createTrackMesh(track: Track): THREE.Mesh {
-  const half = track.width / 2;
-  const positions: number[] = [];
-  const indices: number[] = [];
-  const steps = Math.ceil(track.length / MESH_STEP);
-  // Four vertices per cross-section: top-left, top-right, bottom-right, bottom-left.
-  for (let i = 0; i <= steps; i++) {
-    const distance = Math.min(i * MESH_STEP, track.length);
-    for (const [offset, height] of [[-half, 0], [half, 0], [half, -TRACK_THICKNESS], [-half, -TRACK_THICKNESS]] as const) {
-      const v = toVector(track, { distance, offset, height });
-      positions.push(v.x, v.y, v.z);
-    }
+/** A stretch of Track, from one distance to another, in metres. */
+type Range = [from: number, to: number];
+
+/** `ranges` with every part covered by `cuts` taken out. */
+function subtractRanges(ranges: readonly Range[], cuts: readonly Range[]): Range[] {
+  let result = [...ranges];
+  for (const [cutFrom, cutTo] of cuts) {
+    result = result.flatMap(([from, to]): Range[] => {
+      if (cutTo <= from || to <= cutFrom) return [[from, to]];
+      return ([[from, cutFrom], [cutTo, to]] as Range[]).filter(([a, b]) => b - a > 1e-6);
+    });
   }
-  for (let i = 0; i < steps; i++) {
-    const a = i * 4;
-    const b = a + 4;
-    // Top, right side, left side.
-    for (const [p, q] of [[0, 1], [1, 2], [3, 0]] as const) {
-      indices.push(a + p, b + p, a + q, a + q, b + p, b + q);
-    }
-  }
-  return meshFrom(positions, indices, "#5b6170");
+  return result;
 }
 
-/** Painted stripes across the Track, so forward motion is easy to see. */
-function createMarkers(track: Track): THREE.Mesh {
-  const half = track.width / 2;
-  const positions: number[] = [];
-  const indices: number[] = [];
-  for (let d = 0, n = 0; d + MARKER_LENGTH <= track.length; d += MARKER_SPACING, n++) {
-    for (const [offset, distance] of [[-half, d], [half, d], [half, d + MARKER_LENGTH], [-half, d + MARKER_LENGTH]] as const) {
-      const v = toVector(track, { distance, offset, height: 0.02 });
-      positions.push(v.x, v.y, v.z);
+/**
+ * Sweep a cross-section along the Track between two distances. `profile` lists the cross-section's
+ * points as (offset, height); `faces` joins pairs of profile points into strips along the Track.
+ */
+function sweep(
+  track: Track,
+  [from, to]: Range,
+  profile: readonly (readonly [number, number])[],
+  faces: readonly (readonly [number, number])[],
+  out: { positions: number[]; indices: number[] },
+): void {
+  const steps = Math.max(1, Math.ceil((to - from) / MESH_STEP));
+  const first = out.positions.length / 3;
+  for (let i = 0; i <= steps; i++) {
+    const distance = from + ((to - from) * i) / steps;
+    for (const [offset, height] of profile) {
+      const v = toVector(track, { distance, offset, height });
+      out.positions.push(v.x, v.y, v.z);
     }
-    const a = n * 4;
-    indices.push(a, a + 2, a + 1, a, a + 3, a + 2);
   }
-  return meshFrom(positions, indices, "#e8e8e8");
+  const n = profile.length;
+  for (let i = 0; i < steps; i++) {
+    const a = first + i * n;
+    const b = a + n;
+    for (const [p, q] of faces) out.indices.push(a + p, b + p, a + q, a + q, b + p, b + q);
+  }
+}
+
+/** The Track surface with its sides, as solid stretches with holes where the Gaps are. */
+function createTrackMesh(track: Track, solid: readonly Range[]): THREE.Mesh {
+  const half = track.width / 2;
+  const profile = [[-half, 0], [half, 0], [half, -TRACK_THICKNESS], [-half, -TRACK_THICKNESS]] as const;
+  // Top, right side, left side.
+  const faces = [[0, 1], [1, 2], [3, 0]] as const;
+  const out = { positions: [], indices: [] };
+  for (const range of solid) sweep(track, range, profile, faces, out);
+  return meshFrom(out.positions, out.indices, "#5b6170");
+}
+
+/** Painted stripes across the Track, so forward motion is easy to see. None over a Gap. */
+function createMarkers(track: Track, gaps: readonly Range[]): THREE.Mesh {
+  const half = track.width / 2;
+  const out = { positions: [], indices: [] };
+  for (let d = 0; d + MARKER_LENGTH <= track.length; d += MARKER_SPACING) {
+    const stripe: Range = [d, d + MARKER_LENGTH];
+    if (subtractRanges([stripe], gaps).length !== 1) continue;
+    sweep(track, stripe, [[-half, 0.02], [half, 0.02]], [[0, 1]], out);
+  }
+  return meshFrom(out.positions, out.indices, "#e8e8e8");
+}
+
+function sideOffset(track: Track, side: EdgeSide): number {
+  return side === "left" ? -track.width / 2 : track.width / 2;
+}
+
+function createSideWalls(track: Track): THREE.Mesh {
+  const out = { positions: [], indices: [] };
+  for (const wall of track.sideWalls) {
+    const sides: EdgeSide[] = wall.side === "both" ? ["left", "right"] : [wall.side];
+    const range: Range = [Math.max(0, wall.from), Math.min(track.length, wall.to)];
+    if (range[1] <= range[0]) continue;
+    for (const side of sides) {
+      const x = sideOffset(track, side);
+      sweep(track, range, [[x, -TRACK_THICKNESS], [x, SIDE_WALL_HEIGHT]], [[0, 1]], out);
+    }
+  }
+  return meshFrom(out.positions, out.indices, SIDE_WALL_COLOUR);
+}
+
+/** A bright line along every open stretch of Edge. */
+function createOpenEdgeLines(track: Track, solid: readonly Range[]): THREE.Mesh {
+  const out = { positions: [], indices: [] };
+  for (const side of ["left", "right"] as const) {
+    const walled: Range[] = track.sideWalls.filter((w) => w.side === side || w.side === "both").map((w) => [w.from, w.to]);
+    const x = sideOffset(track, side);
+    const inward = side === "left" ? OPEN_EDGE_LINE_WIDTH : -OPEN_EDGE_LINE_WIDTH;
+    for (const range of subtractRanges(solid, walled)) {
+      sweep(track, range, [[x, 0.03], [x + inward, 0.03]], [[0, 1]], out);
+    }
+  }
+  return meshFrom(out.positions, out.indices, OPEN_EDGE_COLOUR);
 }
 
 function meshFrom(positions: number[], indices: number[], color: string): THREE.Mesh {

@@ -20,6 +20,20 @@ export interface TrackDefinition {
   points: Vec3[];
   /** Width of the Track, in metres. */
   width: number;
+  /** Stretches of Edge with a Side Wall. Any Edge not covered by one is open. */
+  sideWalls?: SideWall[];
+}
+
+/** Which Edge of the Track, looking in the direction of running. */
+export type EdgeSide = "left" | "right";
+
+/** A Side Wall along one or both Edges, over a stretch of Track. */
+export interface SideWall {
+  side: EdgeSide | "both";
+  /** Distance along the Track where the wall starts, in metres. */
+  from: number;
+  /** Distance along the Track where the wall ends, in metres. */
+  to: number;
 }
 
 /** One Obstacle in an Obstacle Pattern, positioned relative to where the pattern starts. */
@@ -29,7 +43,9 @@ export type ObstacleSpec =
   /** High and full-width: slide under it. */
   | { kind: "overhead"; at: number }
   /** Partial-width: steer around it. `offset` is its centre across the Track; positive is right. */
-  | { kind: "block"; at: number; offset: number; width: number };
+  | { kind: "block"; at: number; offset: number; width: number }
+  /** A hole across the whole Track, `length` metres long: jump across it. */
+  | { kind: "gap"; at: number; length: number };
 
 export type ObstacleKind = ObstacleSpec["kind"];
 
