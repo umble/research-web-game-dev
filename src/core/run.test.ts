@@ -5,7 +5,7 @@ import type { Level } from "./level";
 const straightLevel: Level = {
   id: "test-straight",
   speed: 10,
-  track: { length: 1000, width: 6 },
+  track: { points: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1000 }], width: 6 },
 };
 
 const noInput = { steer: 0 };
