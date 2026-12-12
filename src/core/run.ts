@@ -34,7 +34,7 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   const state: RunState = { distance: 0, offset: 0, height: 0, status: "running" };
   let accumulator = 0;
   let steer = 0;
-  const maxOffset = Math.max(0, (level.track.width - tuning.runnerWidth) / 2);
+  const maxOffset = Math.max(0, (track.width - tuning.runnerWidth) / 2);
 
   function tick(dt: number): void {
     state.distance += level.speed * dt;

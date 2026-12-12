@@ -13,13 +13,17 @@ export interface TrackPosition {
 /** A world position and the direction of travel there. */
 export interface WorldPose {
   position: Vec3;
-  /** Unit vector along the Track in the direction of running. */
+  /** Unit vector along the Track in the direction of running, including slope. */
   forward: Vec3;
+  /** Level unit vector in the direction of running: `forward` without the slope. */
+  heading: Vec3;
 }
 
 export interface Track {
   /** Length of the Track's centre line, in metres. */
   readonly length: number;
+  /** Width of the Track, in metres. */
+  readonly width: number;
   /** Convert a Track position into a world position and heading. */
   toWorld(position: TrackPosition): WorldPose;
 }
@@ -40,6 +44,7 @@ export function createTrack(definition: TrackDefinition): Track {
 
   return {
     length,
+    width: definition.width,
     toWorld({ distance, offset, height }) {
       const i = segmentIndexAt(samples, distance);
       const a = samples[i]!;
@@ -54,7 +59,7 @@ export function createTrack(definition: TrackDefinition): Track {
         y: centre.y + right.y * offset + height,
         z: centre.z + right.z * offset,
       };
-      return { position, forward };
+      return { position, forward, heading: cross(WORLD_UP, right) };
     },
   };
 }

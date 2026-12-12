@@ -20,7 +20,7 @@ export interface WorldView {
   readonly cameraTarget: CameraTarget;
 }
 
-export function createWorldView(track: Track, trackWidth: number, tuning: Tuning): WorldView {
+export function createWorldView(track: Track, tuning: Tuning): WorldView {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8ec5ff");
   scene.fog = new THREE.Fog("#8ec5ff", 60, 220);
@@ -38,8 +38,8 @@ export function createWorldView(track: Track, trackWidth: number, tuning: Tuning
   ground.position.y = -3;
   scene.add(ground);
 
-  scene.add(createTrackMesh(track, trackWidth));
-  scene.add(createMarkers(track, trackWidth));
+  scene.add(createTrackMesh(track));
+  scene.add(createMarkers(track));
 
   const runner = new THREE.Mesh(
     new THREE.BoxGeometry(tuning.runnerWidth, RUNNER_HEIGHT, tuning.runnerWidth),
@@ -56,13 +56,13 @@ export function createWorldView(track: Track, trackWidth: number, tuning: Tuning
     update(state) {
       const body = track.toWorld({ ...state, height: state.height + RUNNER_HEIGHT / 2 });
       runner.position.set(body.position.x, body.position.y, body.position.z);
-      // Face along the Track, staying upright on hills.
-      lookTarget.set(body.position.x + body.forward.x, body.position.y, body.position.z + body.forward.z);
+      // Face along the Track's level heading, so the Runner stays upright on hills.
+      lookTarget.set(body.position.x + body.heading.x, body.position.y, body.position.z + body.heading.z);
       runner.lookAt(lookTarget);
 
       const feet = track.toWorld({ ...state, height: 0 });
       cameraTarget.position.set(feet.position.x, feet.position.y, feet.position.z);
-      cameraTarget.forward.set(feet.forward.x, feet.forward.y, feet.forward.z);
+      cameraTarget.forward.set(feet.heading.x, feet.heading.y, feet.heading.z);
     },
   };
 }
@@ -72,9 +72,9 @@ function toVector(track: Track, position: TrackPosition): THREE.Vector3 {
   return new THREE.Vector3(x, y, z);
 }
 
-/** A ribbon following the Track's curve, with sides so it reads as a solid road. */
-function createTrackMesh(track: Track, width: number): THREE.Mesh {
-  const half = width / 2;
+/** A ribbon following the Track's curve, with sides so it reads as solid. */
+function createTrackMesh(track: Track): THREE.Mesh {
+  const half = track.width / 2;
   const positions: number[] = [];
   const indices: number[] = [];
   const steps = Math.ceil(track.length / MESH_STEP);
@@ -94,16 +94,12 @@ function createTrackMesh(track: Track, width: number): THREE.Mesh {
       indices.push(a + p, b + p, a + q, a + q, b + p, b + q);
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: "#5b6170", side: THREE.DoubleSide }));
+  return meshFrom(positions, indices, "#5b6170");
 }
 
 /** Painted stripes across the Track, so forward motion is easy to see. */
-function createMarkers(track: Track, width: number): THREE.Mesh {
-  const half = width / 2;
+function createMarkers(track: Track): THREE.Mesh {
+  const half = track.width / 2;
   const positions: number[] = [];
   const indices: number[] = [];
   for (let d = 0, n = 0; d + MARKER_LENGTH <= track.length; d += MARKER_SPACING, n++) {
@@ -114,9 +110,13 @@ function createMarkers(track: Track, width: number): THREE.Mesh {
     const a = n * 4;
     indices.push(a, a + 2, a + 1, a, a + 3, a + 2);
   }
+  return meshFrom(positions, indices, "#e8e8e8");
+}
+
+function meshFrom(positions: number[], indices: number[], color: string): THREE.Mesh {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: "#e8e8e8", side: THREE.DoubleSide }));
+  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide }));
 }

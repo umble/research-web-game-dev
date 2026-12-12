@@ -15,7 +15,7 @@ container.appendChild(renderer.domElement);
 const level = devLevel;
 const tuning = defaultTuning;
 const run = startRun(level, { tuning });
-const world = createWorldView(run.track, level.track.width, tuning);
+const world = createWorldView(run.track, tuning);
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
 let held: HeldKeys = noKeysHeld;

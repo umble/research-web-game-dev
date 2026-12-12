@@ -44,6 +44,16 @@ describe("Track", () => {
     expectVec(aside.position, { x: 3, y: 17, z: -20 });
   });
 
+  it("gives a level heading on hills, so the Runner can stay upright", () => {
+    const run = startRun(levelThrough([{ x: 0, y: 0, z: 0 }, { x: 0, y: 30, z: -40 }]));
+
+    expectVec(run.track.toWorld({ distance: 25, offset: 0, height: 0 }).heading, { x: 0, y: 0, z: -1 });
+  });
+
+  it("knows its own width", () => {
+    expect(startRun(levelThrough([{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -10 }], 7)).track.width).toBe(7);
+  });
+
   it("bends smoothly through every control point, with no sharp corners", () => {
     const corner = { x: 0, y: 0, z: -50 };
     const run = startRun(levelThrough([{ x: 0, y: 0, z: 0 }, corner, { x: 50, y: 0, z: -50 }]));
