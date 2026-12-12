@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { ObstacleKind } from "../core/level";
+import type { Obstacle } from "../core/obstacles";
 import type { RunState } from "../core/run";
 import type { Track, TrackPosition } from "../core/track";
 import type { Tuning } from "../core/tuning";
@@ -9,8 +11,17 @@ const MARKER_LENGTH = 0.4;
 /** How finely the Track mesh follows the curve, in metres. */
 const MESH_STEP = 1;
 const TRACK_THICKNESS = 0.4;
+/** How fast the Runner blinks while invulnerable, in blinks per second. */
+const BLINK_RATE = 10;
 
-/** The 3D scene for one Level: Track and Runner. It only reads Run state and asks the core Track for positions. */
+/** Each Obstacle kind has its own colour, so the player can tell from afar what it needs. */
+const OBSTACLE_COLOURS: Record<ObstacleKind, string> = {
+  barrier: "#ffd23f",
+  overhead: "#9b5de5",
+  block: "#e63946",
+};
+
+/** The 3D scene for one Level: Track, Obstacles and Runner. It only reads Run state and asks the core Track for positions. */
 export interface WorldView {
   readonly scene: THREE.Scene;
   /** Place the Runner model from the latest Run state. */
@@ -19,7 +30,7 @@ export interface WorldView {
   readonly cameraTarget: CameraTarget;
 }
 
-export function createWorldView(track: Track, tuning: Tuning): WorldView {
+export function createWorldView(track: Track, obstacles: readonly Obstacle[], tuning: Tuning): WorldView {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8ec5ff");
   scene.fog = new THREE.Fog("#8ec5ff", 60, 220);
@@ -39,6 +50,7 @@ export function createWorldView(track: Track, tuning: Tuning): WorldView {
 
   scene.add(createTrackMesh(track));
   scene.add(createMarkers(track));
+  for (const obstacle of obstacles) scene.add(createObstacleMesh(track, obstacle));
 
   const runner = new THREE.Mesh(
     // Unit height, scaled each frame to the Runner's current body height.
@@ -57,6 +69,7 @@ export function createWorldView(track: Track, tuning: Tuning): WorldView {
       const body = track.toWorld({ ...state, height: state.height + state.bodyHeight / 2 });
       runner.position.set(body.position.x, body.position.y, body.position.z);
       runner.scale.y = state.bodyHeight;
+      runner.visible = state.invulnerableFor === 0 || Math.floor(state.invulnerableFor * BLINK_RATE) % 2 === 0;
       // Face along the Track's level heading, so the Runner stays upright on hills.
       lookTarget.set(body.position.x + body.heading.x, body.position.y, body.position.z + body.heading.z);
       runner.lookAt(lookTarget);
@@ -66,6 +79,23 @@ export function createWorldView(track: Track, tuning: Tuning): WorldView {
       cameraTarget.forward.set(feet.heading.x, feet.heading.y, feet.heading.z);
     },
   };
+}
+
+function createObstacleMesh(track: Track, obstacle: Obstacle): THREE.Mesh {
+  const width = obstacle.right - obstacle.left;
+  const height = obstacle.top - obstacle.bottom;
+  const centre = track.toWorld({
+    distance: obstacle.distance + obstacle.depth / 2,
+    offset: (obstacle.left + obstacle.right) / 2,
+    height: (obstacle.bottom + obstacle.top) / 2,
+  });
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, obstacle.depth),
+    new THREE.MeshStandardMaterial({ color: OBSTACLE_COLOURS[obstacle.kind] }),
+  );
+  mesh.position.set(centre.position.x, centre.position.y, centre.position.z);
+  mesh.lookAt(centre.position.x + centre.heading.x, centre.position.y, centre.position.z + centre.heading.z);
+  return mesh;
 }
 
 function toVector(track: Track, position: TrackPosition): THREE.Vector3 {

@@ -16,6 +16,20 @@ export interface Tuning {
   slideDuration: number;
   /** Height of the Runner's body while sliding, in metres. */
   slideBodyHeight: number;
+  /** Health the Runner starts each Run with. */
+  startingHealth: number;
+  /** How long the Runner is invulnerable after a Hit, in seconds. */
+  invulnerabilityDuration: number;
+  /** How deep every Obstacle is along the Track, in metres. */
+  obstacleDepth: number;
+  /** Height of a Barrier's top, in metres. Must be below the jump's peak. */
+  barrierHeight: number;
+  /** Height of the gap under an Overhead, in metres: above a sliding body, below a standing one. */
+  overheadClearance: number;
+  /** Height of an Overhead's top, in metres. */
+  overheadTop: number;
+  /** Height of a Block, in metres. Above the jump's peak, so a Block must be steered around. */
+  blockHeight: number;
 }
 
 export const defaultTuning: Tuning = {
@@ -27,4 +41,11 @@ export const defaultTuning: Tuning = {
   jumpDuration: 0.7,
   slideDuration: 0.75,
   slideBodyHeight: 0.7,
+  startingHealth: 3,
+  invulnerabilityDuration: 1.5,
+  obstacleDepth: 0.6,
+  barrierHeight: 0.7,
+  overheadClearance: 1.1,
+  overheadTop: 3,
+  blockHeight: 2.4,
 };

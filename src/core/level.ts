@@ -11,6 +11,8 @@ export interface Level {
   /** Forward speed of the Runner, in metres per second. */
   speed: number;
   track: TrackDefinition;
+  /** Obstacle Patterns placed along the Track. */
+  patterns?: PatternPlacement[];
 }
 
 export interface TrackDefinition {
@@ -18,4 +20,28 @@ export interface TrackDefinition {
   points: Vec3[];
   /** Width of the Track, in metres. */
   width: number;
+}
+
+/** One Obstacle in an Obstacle Pattern, positioned relative to where the pattern starts. */
+export type ObstacleSpec =
+  /** Low and full-width: jump over it. */
+  | { kind: "barrier"; at: number }
+  /** High and full-width: slide under it. */
+  | { kind: "overhead"; at: number }
+  /** Partial-width: steer around it. `offset` is its centre across the Track; positive is right. */
+  | { kind: "block"; at: number; offset: number; width: number };
+
+export type ObstacleKind = ObstacleSpec["kind"];
+
+/** A hand-designed group of Obstacles, always possible to get through, placed along a Track as a unit. */
+export interface ObstaclePattern {
+  id: string;
+  obstacles: ObstacleSpec[];
+}
+
+/** An Obstacle Pattern placed at a distance along a Level's Track. */
+export interface PatternPlacement {
+  /** Distance along the Track where the pattern starts, in metres. */
+  at: number;
+  pattern: ObstaclePattern;
 }

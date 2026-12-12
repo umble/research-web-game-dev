@@ -4,6 +4,7 @@ import { defaultTuning } from "./core/tuning";
 import { isGameKey, noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./input/keyboard";
 import { devLevel } from "./levels/devLevel";
 import { createChaseCamera } from "./render/cameraRig";
+import { createHud } from "./render/hud";
 import { createWorldView } from "./render/worldView";
 
 const container = document.getElementById("app")!;
@@ -14,13 +15,14 @@ container.appendChild(renderer.domElement);
 
 const level = devLevel;
 const tuning = defaultTuning;
-const run = startRun(level, { tuning });
-const world = createWorldView(run.track, tuning);
+let run = startRun(level, { tuning });
+const world = createWorldView(run.track, run.obstacles, tuning);
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
 let keyboard: KeyboardState = noKeys;
 window.addEventListener("keydown", (e) => {
-  if (isGameKey(e.code)) e.preventDefault(); // stop the page scrolling
+  // Stop the page scrolling while running; on the failed screen, let Space/Enter press Retry.
+  if (run.state.status === "running" && isGameKey(e.code)) e.preventDefault();
   keyboard = pressKey(keyboard, e.code);
 });
 window.addEventListener("keyup", (e) => {
@@ -35,8 +37,18 @@ window.addEventListener("resize", () => {
   cameraRig.camera.updateProjectionMatrix();
 });
 
+function restart(): void {
+  run = startRun(level, { tuning });
+  keyboard = noKeys;
+  world.update(run.state);
+  cameraRig.snap(world.cameraTarget);
+  hud.update(run.state);
+}
+
+const hud = createHud(container, tuning.startingHealth, restart);
 world.update(run.state);
 cameraRig.snap(world.cameraTarget);
+hud.update(run.state);
 
 const MAX_FRAME_DT = 0.1;
 let last = performance.now();
@@ -48,5 +60,6 @@ renderer.setAnimationLoop((now) => {
   run.step(dt, taken.input);
   world.update(run.state);
   cameraRig.update(world.cameraTarget, dt);
+  hud.update(run.state);
   renderer.render(world.scene, cameraRig.camera);
 });
