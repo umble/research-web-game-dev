@@ -6,10 +6,46 @@ export interface Tuning {
   sideSpeed: number;
   /** Width of the Runner's body, in metres. */
   runnerWidth: number;
+  /** Height of the Runner's body when running upright, in metres. */
+  runnerHeight: number;
+  /** Peak height of a jump, in metres. */
+  jumpHeight: number;
+  /** How long a jump lasts, in seconds. */
+  jumpDuration: number;
+  /** How long a slide lasts, in seconds. */
+  slideDuration: number;
+  /** Height of the Runner's body while sliding, in metres. */
+  slideBodyHeight: number;
+  /** Health the Runner starts each Run with. */
+  startingHealth: number;
+  /** How long the Runner is invulnerable after a Hit, in seconds. */
+  invulnerabilityDuration: number;
+  /** How deep every Obstacle is along the Track, in metres. */
+  obstacleDepth: number;
+  /** Height of a Barrier's top, in metres. Must be below the jump's peak. */
+  barrierHeight: number;
+  /** Height of the gap under an Overhead, in metres: above a sliding body, below a standing one. */
+  overheadClearance: number;
+  /** Height of an Overhead's top, in metres. */
+  overheadTop: number;
+  /** Height of a Block, in metres. Above the jump's peak, so a Block must be steered around. */
+  blockHeight: number;
 }
 
 export const defaultTuning: Tuning = {
   fixedDt: 1 / 120,
   sideSpeed: 6,
   runnerWidth: 0.8,
+  runnerHeight: 1.6,
+  jumpHeight: 1.5,
+  jumpDuration: 0.7,
+  slideDuration: 0.75,
+  slideBodyHeight: 0.7,
+  startingHealth: 3,
+  invulnerabilityDuration: 1.5,
+  obstacleDepth: 0.6,
+  barrierHeight: 0.7,
+  overheadClearance: 1.1,
+  overheadTop: 3,
+  blockHeight: 2.4,
 };
