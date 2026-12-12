@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { EdgeSide, ObstacleKind } from "../core/level";
+import type { Coin } from "../core/coins";
 import type { Obstacle } from "../core/obstacles";
 import type { RunState } from "../core/run";
 import type { Track, TrackPosition } from "../core/track";
@@ -16,6 +17,11 @@ const SIDE_WALL_COLOUR = "#7d93b8";
 /** Open Edges get a bright edge line, so the player can see where they could Fall. */
 const OPEN_EDGE_COLOUR = "#f4f1e8";
 const OPEN_EDGE_LINE_WIDTH = 0.3;
+const COIN_COLOUR = "#ffc61a";
+/** How fast Coins spin, in radians per second. */
+const COIN_SPIN = 3;
+const FINISH_LINE_DEPTH = 1.5;
+const FINISH_LINE_SQUARE = 0.75;
 /** How fast the Runner blinks while invulnerable, in blinks per second. */
 const BLINK_RATE = 10;
 
@@ -26,16 +32,27 @@ const OBSTACLE_COLOURS: Record<Exclude<ObstacleKind, "gap">, string> = {
   block: "#e63946",
 };
 
-/** The 3D scene for one Level: Track, Obstacles and Runner. It only reads Run state and asks the core Track for positions. */
+/** What the scene is built from: the Run's Track and everything placed on it. */
+export interface WorldLayout {
+  readonly track: Track;
+  readonly obstacles: readonly Obstacle[];
+  readonly coins: readonly Readonly<Coin>[];
+  readonly finishLine: number;
+}
+
+/** The 3D scene for one Level: Track, Obstacles, Coins, Finish Line and Runner. It only reads Run state and asks the core Track for positions. */
 export interface WorldView {
   readonly scene: THREE.Scene;
-  /** Place the Runner model from the latest Run state. */
-  update(state: Readonly<RunState>): void;
+  /**
+   * Show the latest Run state: place the Runner, and hide the Coins already collected.
+   * `coins` must be laid out like the ones the view was built from: the same Level's Coins, from any Run of it.
+   */
+  update(state: Readonly<RunState>, coins: readonly Readonly<Coin>[], dt: number): void;
   /** Where the camera should follow. */
   readonly cameraTarget: CameraTarget;
 }
 
-export function createWorldView(track: Track, obstacles: readonly Obstacle[], tuning: Tuning): WorldView {
+export function createWorldView({ track, obstacles, coins, finishLine }: WorldLayout, tuning: Tuning): WorldView {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8ec5ff");
   scene.fog = new THREE.Fog("#8ec5ff", 60, 220);
@@ -63,6 +80,18 @@ export function createWorldView(track: Track, obstacles: readonly Obstacle[], tu
     if (obstacle.kind !== "gap") scene.add(createObstacleMesh(track, obstacle, OBSTACLE_COLOURS[obstacle.kind]));
   }
 
+  scene.add(createFinishLine(track, finishLine));
+
+  const coinGeometry = new THREE.CylinderGeometry(tuning.coinSize / 2, tuning.coinSize / 2, 0.1, 20).rotateX(Math.PI / 2);
+  const coinMaterial = new THREE.MeshStandardMaterial({ color: COIN_COLOUR, emissive: COIN_COLOUR, emissiveIntensity: 0.35, roughness: 0.4 });
+  const coinMeshes = coins.map((coin) => {
+    const mesh = new THREE.Mesh(coinGeometry, coinMaterial);
+    mesh.position.copy(toVector(track, coin));
+    scene.add(mesh);
+    return mesh;
+  });
+  let coinAngle = 0;
+
   const runner = new THREE.Mesh(
     // Unit height, scaled each frame to the Runner's current body height.
     new THREE.BoxGeometry(tuning.runnerWidth, 1, tuning.runnerWidth),
@@ -76,7 +105,13 @@ export function createWorldView(track: Track, obstacles: readonly Obstacle[], tu
   return {
     scene,
     cameraTarget,
-    update(state) {
+    update(state, runCoins, dt) {
+      coinAngle += COIN_SPIN * dt;
+      coinMeshes.forEach((mesh, index) => {
+        mesh.visible = !runCoins[index]?.collected;
+        mesh.rotation.y = coinAngle;
+      });
+
       const body = track.toWorld({ ...state, height: state.height + state.bodyHeight / 2 });
       runner.position.set(body.position.x, body.position.y, body.position.z);
       runner.scale.y = state.bodyHeight;
@@ -107,6 +142,30 @@ function createObstacleMesh(track: Track, obstacle: Obstacle, color: string): TH
   mesh.position.set(centre.position.x, centre.position.y, centre.position.z);
   mesh.lookAt(centre.position.x + centre.heading.x, centre.position.y, centre.position.z + centre.heading.z);
   return mesh;
+}
+
+/** A chequered strip across the Track at the Finish Line. */
+function createFinishLine(track: Track, finishLine: number): THREE.Group {
+  const group = new THREE.Group();
+  const columns = Math.round(track.width / FINISH_LINE_SQUARE);
+  const rows = Math.round(FINISH_LINE_DEPTH / FINISH_LINE_SQUARE);
+  const size = track.width / columns;
+  const geometry = new THREE.PlaneGeometry(size, FINISH_LINE_SQUARE).rotateX(-Math.PI / 2);
+  const materials = ["#ffffff", "#111111"].map((color) => new THREE.MeshStandardMaterial({ color }));
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const position = track.toWorld({
+        distance: finishLine + (row + 0.5) * FINISH_LINE_SQUARE,
+        offset: -track.width / 2 + (column + 0.5) * size,
+        height: 0.02,
+      });
+      const square = new THREE.Mesh(geometry, materials[(row + column) % 2]);
+      square.position.set(position.position.x, position.position.y, position.position.z);
+      square.lookAt(position.position.x + position.heading.x, position.position.y, position.position.z + position.heading.z);
+      group.add(square);
+    }
+  }
+  return group;
 }
 
 function toVector(track: Track, position: TrackPosition): THREE.Vector3 {

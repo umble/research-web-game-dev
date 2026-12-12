@@ -11,6 +11,8 @@ export interface Level {
   /** Forward speed of the Runner, in metres per second. */
   speed: number;
   track: TrackDefinition;
+  /** Distance along the Track of the Finish Line, in metres. Defaults to the end of the Track. */
+  finishLine?: number;
   /** Obstacle Patterns placed along the Track. */
   patterns?: PatternPlacement[];
 }
@@ -53,6 +55,17 @@ export type ObstacleKind = ObstacleSpec["kind"];
 export interface ObstaclePattern {
   id: string;
   obstacles: ObstacleSpec[];
+  /** Coins placed with the Obstacles, positioned the same way. */
+  coins?: CoinSpec[];
+}
+
+/** One Coin in an Obstacle Pattern, positioned relative to where the pattern starts. */
+export interface CoinSpec {
+  at: number;
+  /** Sideways position across the Track, in metres; positive is right. */
+  offset: number;
+  /** Height of the Coin's centre above the Track, in metres. Defaults to the tuning's Coin height. */
+  height?: number;
 }
 
 /** An Obstacle Pattern placed at a distance along a Level's Track. */

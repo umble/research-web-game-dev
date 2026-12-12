@@ -1,4 +1,5 @@
 import type { Level, ObstacleKind } from "./level";
+import { coinBox, resolveCoins, type Coin } from "./coins";
 import { defaultMoves, type Move, type MoveName } from "./moves";
 import { overlaps, resolveObstacles, type Obstacle, type TrackBox } from "./obstacles";
 import { createTrack, type Track, type TrackPosition } from "./track";
@@ -12,7 +13,7 @@ export interface RunInput {
   move?: MoveName;
 }
 
-export type RunStatus = "running" | "failed";
+export type RunStatus = "running" | "failed" | "finished";
 
 /** The Runner's position is a Track position, so it can be passed straight to `track.toWorld`. */
 export interface RunState extends TrackPosition {
@@ -25,6 +26,10 @@ export interface RunState extends TrackPosition {
   health: number;
   /** Seconds of invulnerability left after a Hit; 0 when the Runner can be hit. */
   invulnerableFor: number;
+  /** How far through the Level the Runner is, from 0 at the start to 1 at the Finish Line. */
+  progress: number;
+  /** Coins collected this Run. */
+  coinsCollected: number;
 }
 
 /** How the Runner left the Track: over an open Edge, or into a Gap. */
@@ -36,12 +41,28 @@ export type RunEvent =
   | { type: "hit"; obstacle: ObstacleKind }
   | { type: "fall"; cause: FallCause }
   | { type: "respawn" }
-  | { type: "failed" };
+  | { type: "coinCollected"; coin: number }
+  | { type: "failed" }
+  | { type: "finished"; result: RunResult };
+
+/** How a finished Run went, and the Stars it earned. */
+export interface RunResult {
+  coinsCollected: number;
+  coinsTotal: number;
+  /** Health lost to Hits and Falls; a Hit a Shield absorbs is not a loss. */
+  healthLost: number;
+  /** 0–3: one for finishing, one for enough Coins, one for losing no Health. */
+  stars: number;
+}
 
 export interface Run {
   readonly state: Readonly<RunState>;
   /** The Level's Track, for converting Track positions to world positions. */
   readonly track: Track;
+  /** Distance along the Track of the Finish Line, in metres. */
+  readonly finishLine: number;
+  /** Every Coin on the Track, in order along it; `collected` shows which are gone. The `coin` in a `coinCollected` event is an index into this. */
+  readonly coins: readonly Readonly<Coin>[];
   /** Every Obstacle on the Track, in order along it. */
   readonly obstacles: readonly Obstacle[];
   /** What happened during the latest `step`, in order. */
@@ -52,6 +73,8 @@ export interface Run {
 
 /** Allowance for floating-point error when comparing times, in seconds. */
 const TIME_EPSILON = 1e-9;
+/** Allowance for floating-point error in a share of a count. */
+const SHARE_EPSILON = 1e-9;
 
 export interface RunOptions {
   /** Overrides for the default tuning numbers. */
@@ -67,7 +90,12 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     bodyHeight: tuning.runnerHeight,
     health: tuning.startingHealth,
     invulnerableFor: 0,
+    progress: 0,
+    coinsCollected: 0,
   };
+  const coins = resolveCoins(level.patterns ?? [], tuning);
+  let healthLost = 0;
+  const finishLine = level.finishLine ?? track.length;
   const obstacles = resolveObstacles(level.patterns ?? [], track.width, tuning);
   const moves = new Map((options.moves ?? defaultMoves).map((move) => [move.name, move]));
   let activeMove: { move: Move; elapsed: number } | null = null;
@@ -120,6 +148,15 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
       return;
     }
 
+    collectCoins();
+
+    state.progress = Math.min(1, state.distance / finishLine);
+    if (state.distance >= finishLine) {
+      state.status = "finished";
+      events.push({ type: "finished", result: result() });
+      return;
+    }
+
     const hitObstacle = state.invulnerableFor === 0 ? solidObstacles.find((obstacle) => overlaps(runnerBox(), obstacle)) : undefined;
     if (hitObstacle) {
       events.push({ type: "hit", obstacle: hitObstacle.kind });
@@ -127,9 +164,29 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     }
   }
 
+  function result(): RunResult {
+    // Allow for rounding in the share, so exactly 80% of the Coins always counts.
+    const coinsNeeded = Math.ceil(tuning.coinStarShare * coins.length - SHARE_EPSILON);
+    const enoughCoins = state.coinsCollected >= coinsNeeded;
+    const stars = 1 + (enoughCoins ? 1 : 0) + (healthLost === 0 ? 1 : 0);
+    return { coinsCollected: state.coinsCollected, coinsTotal: coins.length, healthLost, stars };
+  }
+
+  function collectCoins(): void {
+    const runner = runnerBox();
+    coins.forEach((coin, index) => {
+      if (!coin.collected && overlaps(runner, coinBox(coin, tuning))) {
+        coin.collected = true;
+        state.coinsCollected += 1;
+        events.push({ type: "coinCollected", coin: index });
+      }
+    });
+  }
+
   /** Take 1 Health; fail the Run at 0. Returns whether the Runner is still going. */
   function loseHealth(): boolean {
     state.health -= 1;
+    healthLost += 1;
     if (state.health > 0) return true;
     state.status = "failed";
     events.push({ type: "failed" });
@@ -193,8 +250,10 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
 
   return {
     state,
+    coins,
     obstacles,
     track,
+    finishLine,
     events,
     step(dt, input) {
       events.length = 0;

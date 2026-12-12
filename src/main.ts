@@ -16,12 +16,12 @@ container.appendChild(renderer.domElement);
 const level = devLevel;
 const tuning = defaultTuning;
 let run = startRun(level, { tuning });
-const world = createWorldView(run.track, run.obstacles, tuning);
+const world = createWorldView(run, tuning);
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
 let keyboard: KeyboardState = noKeys;
 window.addEventListener("keydown", (e) => {
-  // Stop the page scrolling while running; on the failed screen, let Space/Enter press Retry.
+  // Stop the page scrolling while running; on the screens after a Run, let Space/Enter press the focused button.
   if (run.state.status === "running" && isGameKey(e.code)) e.preventDefault();
   keyboard = pressKey(keyboard, e.code);
 });
@@ -39,9 +39,10 @@ window.addEventListener("resize", () => {
 
 /** Show the current Run from its start, with the camera snapped into place. */
 function showRunStart(): void {
-  world.update(run.state);
+  world.update(run.state, run.coins, 0);
   cameraRig.snap(world.cameraTarget);
-  hud.update(run.state);
+  hud.reset();
+  hud.update(run.state, run.coins.length);
 }
 
 function restart(): void {
@@ -61,8 +62,9 @@ renderer.setAnimationLoop((now) => {
   const taken = takeInput(keyboard);
   keyboard = taken.keyboard;
   run.step(dt, taken.input);
-  world.update(run.state);
+  for (const event of run.events) if (event.type === "finished") hud.showResult(event.result);
+  world.update(run.state, run.coins, dt);
   cameraRig.update(world.cameraTarget, dt);
-  hud.update(run.state);
+  hud.update(run.state, run.coins.length);
   renderer.render(world.scene, cameraRig.camera);
 });

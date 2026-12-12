@@ -1,15 +1,37 @@
-import type { Level, ObstaclePattern } from "../core/level";
+import type { CoinSpec, Level, ObstaclePattern } from "../core/level";
 
-const jumpOne: ObstaclePattern = { id: "jump-one", obstacles: [{ kind: "barrier", at: 0 }] };
-const slideOne: ObstaclePattern = { id: "slide-one", obstacles: [{ kind: "overhead", at: 0 }] };
-const blockLeft: ObstaclePattern = { id: "block-left", obstacles: [{ kind: "block", at: 0, offset: -1.5, width: 3 }] };
-const blockRight: ObstaclePattern = { id: "block-right", obstacles: [{ kind: "block", at: 0, offset: 1.5, width: 3 }] };
+/** `count` Coins in a line along the Track, 3 m apart, starting at `at`. */
+function coinRow(at: number, count: number, offset: number, height?: number): CoinSpec[] {
+  return Array.from({ length: count }, (_, i) => ({ at: at + i * 3, offset, height }));
+}
+
+const jumpOne: ObstaclePattern = {
+  id: "jump-one",
+  obstacles: [{ kind: "barrier", at: 0 }],
+  coins: coinRow(-3, 3, 0, 2.2), // above the Barrier: Jump for them
+};
+const slideOne: ObstaclePattern = {
+  id: "slide-one",
+  obstacles: [{ kind: "overhead", at: 0 }],
+  coins: coinRow(-3, 3, 0, 0.4), // under the Overhead: Slide for them
+};
+const blockLeft: ObstaclePattern = {
+  id: "block-left",
+  obstacles: [{ kind: "block", at: 0, offset: -1.5, width: 3 }],
+  coins: coinRow(-6, 4, 1.5),
+};
+const blockRight: ObstaclePattern = {
+  id: "block-right",
+  obstacles: [{ kind: "block", at: 0, offset: 1.5, width: 3 }],
+  coins: coinRow(-6, 4, -1.5),
+};
 const weave: ObstaclePattern = {
   id: "weave",
   obstacles: [
     { kind: "block", at: 0, offset: -1.5, width: 3 },
     { kind: "block", at: 18, offset: 1.5, width: 3 },
   ],
+  coins: [...coinRow(-3, 3, 1.5), ...coinRow(15, 3, -1.5)],
 };
 const gap: ObstaclePattern = { id: "gap", obstacles: [{ kind: "gap", at: 0, length: 3 }] };
 const jumpThenSlide: ObstaclePattern = {
@@ -24,6 +46,7 @@ const jumpThenSlide: ObstaclePattern = {
 export const devLevel: Level = {
   id: "dev-winding",
   speed: 12,
+  finishLine: 1040,
   track: {
     width: 6,
     // Mostly walled, with open stretches to practise on: right side open 300–420 m, both open 600–700 m.
