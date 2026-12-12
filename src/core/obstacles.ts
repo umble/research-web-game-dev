@@ -38,7 +38,7 @@ function toBox(spec: ObstacleSpec, distance: number, trackWidth: number, tuning:
     case "block":
       return { ...along, left: spec.offset - spec.width / 2, right: spec.offset + spec.width / 2, bottom: 0, top: tuning.blockHeight };
     case "gap":
-      // A hole: nothing to touch, so no height. Falls are checked separately.
+      // Nothing to touch, so no height: a Gap causes a Fall, which the Run checks separately.
       return { kind: spec.kind, distance, depth: spec.length, ...full, bottom: 0, top: 0 };
   }
 }

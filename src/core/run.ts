@@ -27,11 +27,14 @@ export interface RunState extends TrackPosition {
   invulnerableFor: number;
 }
 
+/** How the Runner left the Track: over an open Edge, or into a Gap. */
+export type FallCause = "edge" | "gap";
+
 /** Something that happened during a step, for presentation to react to (sounds, effects). */
 export type RunEvent =
   | { type: "moveStarted"; move: MoveName }
   | { type: "hit"; obstacle: ObstacleKind }
-  | { type: "fall"; cause: "edge" | "gap" }
+  | { type: "fall"; cause: FallCause }
   | { type: "respawn" }
   | { type: "failed" };
 
@@ -72,6 +75,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   const events: RunEvent[] = [];
   let accumulator = 0;
   let steer = 0;
+  /** Where the Runner's centre went past an Edge, while it is still past it; null when over the Track. */
+  let leftTrackAt: number | null = null;
   const solidObstacles = obstacles.filter((obstacle) => obstacle.kind !== "gap");
   const gaps = obstacles.filter((obstacle) => obstacle.kind === "gap");
   const halfWidth = track.width / 2;
@@ -102,6 +107,10 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
       track.hasSideWall("right", state.distance) ? wallOffset : Infinity,
     );
 
+    // Remember where the Runner's centre first went past an Edge; it may still be in the air.
+    if (Math.abs(state.offset) <= halfWidth) leftTrackAt = null;
+    else if (leftTrackAt === null) leftTrackAt = state.distance;
+
     state.invulnerableFor = Math.max(0, state.invulnerableFor - dt);
 
     const fall = findFall();
@@ -128,10 +137,10 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   }
 
   /** A Fall happens when the Runner is on the ground past an open Edge or over a Gap. Falls are never prevented. */
-  function findFall(): { cause: "edge" | "gap"; respawnDistance: number } | null {
+  function findFall(): { cause: FallCause; respawnDistance: number } | null {
     if (state.height > 0) return null;
-    if (Math.abs(state.offset) > halfWidth) {
-      return { cause: "edge", respawnDistance: state.distance - level.speed * tuning.edgeRespawnBackTime };
+    if (leftTrackAt !== null) {
+      return { cause: "edge", respawnDistance: leftTrackAt - level.speed * tuning.edgeRespawnBackTime };
     }
     const gap = gaps.find((g) => g.distance <= state.distance && state.distance < g.distance + g.depth);
     if (gap) return { cause: "gap", respawnDistance: gap.distance - level.speed * tuning.gapRespawnLeadTime };
@@ -142,6 +151,7 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   function respawnAt(distance: number): void {
     state.distance = clearRespawnDistance(distance);
     state.offset = 0;
+    leftTrackAt = null;
     state.height = 0;
     activeMove = null;
     state.move = null;

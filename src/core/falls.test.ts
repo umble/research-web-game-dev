@@ -151,4 +151,41 @@ describe("Edges, Side Walls and Falls", () => {
     expect(events.map((e) => e.type)).toEqual([]);
     expect(run.state.health).toBe(3);
   });
+
+  it("a Fall is never prevented: falling while invulnerable still costs Health", () => {
+    const run = startRun(level({ obstacles: [{ kind: "block", at: 20, offset: 0, width: 2 }] }), { tuning });
+    stepUntil(run, "hit");
+    expect(run.state.invulnerableFor).toBeGreaterThan(1);
+
+    const { events } = stepUntil(run, "fall", { steer: 1 });
+
+    expect(events).toContainEqual({ type: "fall", cause: "edge" });
+    expect(run.state.health).toBe(1);
+  });
+
+  it("moves a Gap Respawn point back too, so the Runner does not land inside an Obstacle", () => {
+    // The Gap at 40 m would Respawn at 25 m, right on the Barrier at 24.8 m.
+    const run = startRun(
+      level({ sideWalls: [{ side: "both", from: 0, to: 1000 }], obstacles: [{ kind: "barrier", at: 24.8 }, { kind: "gap", at: 40, length: 3 }] }),
+      { tuning },
+    );
+    run.step(2.1, noInput);
+    run.step(1 / 120, { steer: 0, move: "jump" }); // over the Barrier
+
+    stepUntil(run, "respawn");
+
+    expect(run.state.distance).toBeCloseTo(22.3); // 2 m clear of the Barrier, allowing for the Runner's half-width
+  });
+
+  it("measures an Edge Respawn from where the Runner left the Track, not where it landed", () => {
+    const run = startRun(level(), { tuning: { ...tuning, sideSpeed: 8 } });
+    run.step(5, noInput);
+    run.step(0.3, { steer: 1 }); // 53 m, centre at 2.4 m
+    run.step(1 / 120, { steer: 1, move: "jump" });
+    const { events, distanceBefore } = stepUntil(run, "respawn", { steer: 1 }); // leaves the Track mid-air, lands later
+
+    expect(events).toContainEqual({ type: "fall", cause: "edge" });
+    expect(distanceBefore).toBeGreaterThan(58); // landed well past the point it crossed the Edge, near 53.8 m
+    expect(run.state.distance).toBeCloseTo(53.8 - 20, 0);
+  });
 });

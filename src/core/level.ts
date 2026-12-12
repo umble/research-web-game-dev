@@ -44,7 +44,7 @@ export type ObstacleSpec =
   | { kind: "overhead"; at: number }
   /** Partial-width: steer around it. `offset` is its centre across the Track; positive is right. */
   | { kind: "block"; at: number; offset: number; width: number }
-  /** A hole across the whole Track, `length` metres long: jump across it. */
+  /** A Gap across the whole Track, `length` metres long: jump across it. */
   | { kind: "gap"; at: number; length: number };
 
 export type ObstacleKind = ObstacleSpec["kind"];

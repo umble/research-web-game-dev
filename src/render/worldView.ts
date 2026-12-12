@@ -157,7 +157,7 @@ function sweep(
   }
 }
 
-/** The Track surface with its sides, as solid stretches with holes where the Gaps are. */
+/** The Track surface with its sides, drawn only on solid stretches, leaving the Gaps open. */
 function createTrackMesh(track: Track, solid: readonly Range[]): THREE.Mesh {
   const half = track.width / 2;
   const profile = [[-half, 0], [half, 0], [half, -TRACK_THICKNESS], [-half, -TRACK_THICKNESS]] as const;
@@ -186,13 +186,11 @@ function sideOffset(track: Track, side: EdgeSide): number {
 
 function createSideWalls(track: Track): THREE.Mesh {
   const out = { positions: [], indices: [] };
-  for (const wall of track.sideWalls) {
-    const sides: EdgeSide[] = wall.side === "both" ? ["left", "right"] : [wall.side];
-    const range: Range = [Math.max(0, wall.from), Math.min(track.length, wall.to)];
-    if (range[1] <= range[0]) continue;
-    for (const side of sides) {
-      const x = sideOffset(track, side);
-      sweep(track, range, [[x, -TRACK_THICKNESS], [x, SIDE_WALL_HEIGHT]], [[0, 1]], out);
+  for (const side of ["left", "right"] as const) {
+    const x = sideOffset(track, side);
+    for (const [from, to] of track.walledStretches(side)) {
+      const range: Range = [Math.max(0, from), Math.min(track.length, to)];
+      if (range[1] > range[0]) sweep(track, range, [[x, -TRACK_THICKNESS], [x, SIDE_WALL_HEIGHT]], [[0, 1]], out);
     }
   }
   return meshFrom(out.positions, out.indices, SIDE_WALL_COLOUR);
@@ -202,7 +200,7 @@ function createSideWalls(track: Track): THREE.Mesh {
 function createOpenEdgeLines(track: Track, solid: readonly Range[]): THREE.Mesh {
   const out = { positions: [], indices: [] };
   for (const side of ["left", "right"] as const) {
-    const walled: Range[] = track.sideWalls.filter((w) => w.side === side || w.side === "both").map((w) => [w.from, w.to]);
+    const walled = track.walledStretches(side).map(([from, to]): Range => [from, to]);
     const x = sideOffset(track, side);
     const inward = side === "left" ? OPEN_EDGE_LINE_WIDTH : -OPEN_EDGE_LINE_WIDTH;
     for (const range of subtractRanges(solid, walled)) {
