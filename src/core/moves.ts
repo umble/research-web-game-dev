@@ -9,6 +9,8 @@ export type MoveName = string;
  */
 export interface Move {
   readonly name: MoveName;
+  /** Whether this Move can start while `active` is being performed (null when just running). Starting replaces it. */
+  canStart(active: MoveName | null): boolean;
   /** How long the Move lasts, in seconds. */
   duration(tuning: Tuning): number;
   /** The Runner's height above the Track `t` seconds into the Move, in metres. */
@@ -20,6 +22,7 @@ export interface Move {
 /** Jump: a fixed parabolic arc that peaks halfway through. */
 export const jump: Move = {
   name: "jump",
+  canStart: (active) => active === null,
   duration: (tuning) => tuning.jumpDuration,
   height(t, tuning) {
     const progress = t / tuning.jumpDuration;
@@ -31,6 +34,7 @@ export const jump: Move = {
 /** Slide: the Runner stays on the Track with a lowered body for a fixed time. */
 export const slide: Move = {
   name: "slide",
+  canStart: (active) => active === null,
   duration: (tuning) => tuning.slideDuration,
   height: () => 0,
   bodyHeight: (_t, tuning) => tuning.slideBodyHeight,

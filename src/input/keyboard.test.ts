@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./keyboard";
+import { isGameKey, noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./keyboard";
 
 function press(...codes: string[]): KeyboardState {
   return codes.reduce(pressKey, noKeys);
@@ -63,5 +63,10 @@ describe("keyboard input", () => {
     const again = takeInput(pressKey(releaseKey(afterFirst, "Space"), "Space"));
 
     expect(again.input.move).toBe("jump");
+  });
+
+  it("knows which keys the game uses, so the page does not also act on them", () => {
+    expect(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyA", "KeyW"].every(isGameKey)).toBe(true);
+    expect(isGameKey("Tab")).toBe(false);
   });
 });

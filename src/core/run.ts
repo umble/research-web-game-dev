@@ -22,13 +22,21 @@ export interface RunState extends TrackPosition {
   bodyHeight: number;
 }
 
+/** Something that happened during a step, for presentation to react to (sounds, effects). */
+export type RunEvent = { type: "moveStarted"; move: MoveName };
+
 export interface Run {
   readonly state: Readonly<RunState>;
   /** The Level's Track, for converting Track positions to world positions. */
   readonly track: Track;
+  /** What happened during the latest `step`, in order. */
+  readonly events: readonly RunEvent[];
   /** Advance the Run by `dt` seconds of real time. */
   step(dt: number, input: RunInput): void;
 }
+
+/** Allowance for floating-point error when comparing times, in seconds. */
+const TIME_EPSILON = 1e-9;
 
 export interface RunOptions {
   /** Overrides for the default tuning numbers. */
@@ -44,6 +52,7 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   const moves = new Map((options.moves ?? defaultMoves).map((move) => [move.name, move]));
   let activeMove: { move: Move; elapsed: number } | null = null;
   let requestedMove: MoveName | null = null;
+  const events: RunEvent[] = [];
   let accumulator = 0;
   let steer = 0;
   const maxOffset = Math.max(0, (track.width - tuning.runnerWidth) / 2);
@@ -51,12 +60,15 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   function tick(dt: number): void {
     if (requestedMove !== null) {
       const move = moves.get(requestedMove);
-      if (move && activeMove === null) activeMove = { move, elapsed: 0 };
+      if (move && move.canStart(activeMove?.move.name ?? null)) {
+        activeMove = { move, elapsed: 0 };
+        events.push({ type: "moveStarted", move: move.name });
+      }
       requestedMove = null;
     }
     if (activeMove) {
       activeMove.elapsed += dt;
-      if (activeMove.elapsed >= activeMove.move.duration(tuning) - 1e-9) activeMove = null;
+      if (activeMove.elapsed >= activeMove.move.duration(tuning) - TIME_EPSILON) activeMove = null;
     }
     state.move = activeMove?.move.name ?? null;
     state.height = activeMove ? activeMove.move.height(activeMove.elapsed, tuning) : 0;
@@ -69,11 +81,13 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   return {
     state,
     track,
+    events,
     step(dt, input) {
+      events.length = 0;
       steer = clamp(input.steer, -1, 1);
       if (input.move !== undefined) requestedMove = input.move;
       accumulator += dt;
-      while (accumulator >= tuning.fixedDt - 1e-9) {
+      while (accumulator >= tuning.fixedDt - TIME_EPSILON) {
         tick(tuning.fixedDt);
         accumulator -= tuning.fixedDt;
       }

@@ -1,4 +1,4 @@
-import type { MoveName } from "../core/moves";
+import { jump, slide, type MoveName } from "../core/moves";
 import type { RunInput } from "../core/run";
 
 /** What the keyboard knows: keys held down (by `KeyboardEvent.code`) and a Move pressed but not yet used. */
@@ -12,12 +12,17 @@ export const noKeys: KeyboardState = { held: new Set() };
 const steerLeftKeys = new Set(["KeyA", "ArrowLeft"]);
 const steerRightKeys = new Set(["KeyD", "ArrowRight"]);
 const moveKeys: ReadonlyMap<string, MoveName> = new Map([
-  ["KeyW", "jump"],
-  ["ArrowUp", "jump"],
-  ["Space", "jump"],
-  ["KeyS", "slide"],
-  ["ArrowDown", "slide"],
+  ["KeyW", jump.name],
+  ["ArrowUp", jump.name],
+  ["Space", jump.name],
+  ["KeyS", slide.name],
+  ["ArrowDown", slide.name],
 ]);
+
+/** Whether the game uses this key, so the page should not also act on it (for example, scrolling). */
+export function isGameKey(code: string): boolean {
+  return steerLeftKeys.has(code) || steerRightKeys.has(code) || moveKeys.has(code);
+}
 
 /** A key went down. Auto-repeat of a key already held changes nothing, so Moves fire once per press. */
 export function pressKey(keyboard: KeyboardState, code: string): KeyboardState {

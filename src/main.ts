@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { startRun } from "./core/run";
 import { defaultTuning } from "./core/tuning";
-import { noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./input/keyboard";
+import { isGameKey, noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./input/keyboard";
 import { devLevel } from "./levels/devLevel";
 import { createChaseCamera } from "./render/cameraRig";
 import { createWorldView } from "./render/worldView";
@@ -18,10 +18,9 @@ const run = startRun(level, { tuning });
 const world = createWorldView(run.track, tuning);
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
-const gameKeys = new Set(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 let keyboard: KeyboardState = noKeys;
 window.addEventListener("keydown", (e) => {
-  if (gameKeys.has(e.code)) e.preventDefault(); // stop the page scrolling
+  if (isGameKey(e.code)) e.preventDefault(); // stop the page scrolling
   keyboard = pressKey(keyboard, e.code);
 });
 window.addEventListener("keyup", (e) => {

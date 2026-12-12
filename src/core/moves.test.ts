@@ -76,7 +76,13 @@ describe("Moves", () => {
   });
 
   it("plays a newly registered Move without changes to existing ones", () => {
-    const hop: Move = { name: "hop", duration: () => 0.5, height: () => 0.3, bodyHeight: (_t, t) => t.runnerHeight };
+    const hop: Move = {
+      name: "hop",
+      canStart: (active) => active === null,
+      duration: () => 0.5,
+      height: () => 0.3,
+      bodyHeight: (_t, tuning) => tuning.runnerHeight,
+    };
     const run = startRun(level, { tuning: moveTuning, moves: [...defaultMoves, hop] });
 
     run.step(0.1, { steer: 0, move: "hop" });
@@ -91,5 +97,33 @@ describe("Moves", () => {
     run.step(0.1, { steer: 0, move: "backflip" });
 
     expect(run.state.move).toBeNull();
+  });
+
+  it("lets each Move decide when it can start, e.g. a Move that only starts mid-jump", () => {
+    const airDash: Move = {
+      name: "airDash",
+      canStart: (active) => active === "jump",
+      duration: () => 0.2,
+      height: () => 1,
+      bodyHeight: (_t, tuning) => tuning.runnerHeight,
+    };
+    const run = startRun(level, { tuning: moveTuning, moves: [...defaultMoves, airDash] });
+
+    run.step(0.1, { steer: 0, move: "airDash" });
+    expect(run.state.move).toBeNull();
+
+    run.step(0.2, { steer: 0, move: "jump" });
+    run.step(0.05, { steer: 0, move: "airDash" });
+    expect(run.state.move).toBe("airDash");
+  });
+
+  it("reports each Move as it starts", () => {
+    const run = startRun(level, { tuning: moveTuning });
+
+    run.step(0.1, { steer: 0, move: "jump" });
+    expect(run.events).toEqual([{ type: "moveStarted", move: "jump" }]);
+
+    run.step(0.1, none);
+    expect(run.events).toEqual([]);
   });
 });
