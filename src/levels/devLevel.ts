@@ -11,6 +11,7 @@ const weave: ObstaclePattern = {
     { kind: "block", at: 18, offset: 1.5, width: 3 },
   ],
 };
+const gap: ObstaclePattern = { id: "gap", obstacles: [{ kind: "gap", at: 0, length: 3 }] };
 const jumpThenSlide: ObstaclePattern = {
   id: "jump-then-slide",
   obstacles: [
@@ -25,6 +26,13 @@ export const devLevel: Level = {
   speed: 12,
   track: {
     width: 6,
+    // Mostly walled, with open stretches to practise on: right side open 300–420 m, both open 600–700 m.
+    sideWalls: [
+      { side: "both", from: 0, to: 300 },
+      { side: "left", from: 300, to: 420 },
+      { side: "both", from: 420, to: 600 },
+      { side: "both", from: 700, to: 1100 },
+    ],
     points: [
       { x: 0, y: 0, z: 0 },
       { x: 0, y: 0, z: -60 },
@@ -49,15 +57,18 @@ export const devLevel: Level = {
     { at: 210, pattern: slideOne },
     { at: 270, pattern: weave },
     { at: 340, pattern: jumpThenSlide },
+    { at: 385, pattern: gap },
     { at: 410, pattern: blockLeft },
     { at: 450, pattern: jumpOne },
     { at: 500, pattern: weave },
     { at: 570, pattern: slideOne },
     { at: 620, pattern: jumpThenSlide },
+    { at: 655, pattern: gap },
     { at: 700, pattern: blockRight },
     { at: 740, pattern: weave },
     { at: 810, pattern: jumpOne },
     { at: 850, pattern: slideOne },
+    { at: 880, pattern: gap },
     { at: 900, pattern: jumpThenSlide },
     { at: 970, pattern: weave },
   ],

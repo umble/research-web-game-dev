@@ -30,6 +30,12 @@ export interface Tuning {
   overheadTop: number;
   /** Height of a Block, in metres. Above the jump's peak, so a Block must be steered around. */
   blockHeight: number;
+  /** After an Edge Fall, the Runner Respawns this many seconds of running behind where it left the Track. */
+  edgeRespawnBackTime: number;
+  /** After a Gap Fall, the Runner Respawns this many seconds of running before the Gap. */
+  gapRespawnLeadTime: number;
+  /** A Respawn point is moved back until it is at least this far before any Obstacle or Gap, in metres. */
+  respawnClearance: number;
 }
 
 export const defaultTuning: Tuning = {
@@ -48,4 +54,7 @@ export const defaultTuning: Tuning = {
   overheadClearance: 1.1,
   overheadTop: 3,
   blockHeight: 2.4,
+  edgeRespawnBackTime: 2,
+  gapRespawnLeadTime: 1.5,
+  respawnClearance: 2,
 };

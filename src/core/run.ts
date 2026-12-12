@@ -27,10 +27,15 @@ export interface RunState extends TrackPosition {
   invulnerableFor: number;
 }
 
+/** How the Runner left the Track: over an open Edge, or into a Gap. */
+export type FallCause = "edge" | "gap";
+
 /** Something that happened during a step, for presentation to react to (sounds, effects). */
 export type RunEvent =
   | { type: "moveStarted"; move: MoveName }
   | { type: "hit"; obstacle: ObstacleKind }
+  | { type: "fall"; cause: FallCause }
+  | { type: "respawn" }
   | { type: "failed" };
 
 export interface Run {
@@ -70,7 +75,13 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   const events: RunEvent[] = [];
   let accumulator = 0;
   let steer = 0;
-  const maxOffset = Math.max(0, (track.width - tuning.runnerWidth) / 2);
+  /** Where the Runner's centre went past an Edge, while it is still past it; null when over the Track. */
+  let leftTrackAt: number | null = null;
+  const solidObstacles = obstacles.filter((obstacle) => obstacle.kind !== "gap");
+  const gaps = obstacles.filter((obstacle) => obstacle.kind === "gap");
+  const halfWidth = track.width / 2;
+  /** Furthest the Runner's centre can go beside a Side Wall: its whole body stays on the Track. */
+  const wallOffset = Math.max(0, halfWidth - tuning.runnerWidth / 2);
 
   function tick(dt: number): void {
     if (requestedMove !== null) {
@@ -90,19 +101,82 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     state.bodyHeight = activeMove ? activeMove.move.bodyHeight(activeMove.elapsed, tuning) : tuning.runnerHeight;
 
     state.distance += level.speed * dt;
-    state.offset = clamp(state.offset + steer * tuning.sideSpeed * dt, -maxOffset, maxOffset);
+    state.offset = clamp(
+      state.offset + steer * tuning.sideSpeed * dt,
+      track.hasSideWall("left", state.distance) ? -wallOffset : -Infinity,
+      track.hasSideWall("right", state.distance) ? wallOffset : Infinity,
+    );
+
+    // Remember where the Runner's centre first went past an Edge; it may still be in the air.
+    if (Math.abs(state.offset) <= halfWidth) leftTrackAt = null;
+    else if (leftTrackAt === null) leftTrackAt = state.distance;
 
     state.invulnerableFor = Math.max(0, state.invulnerableFor - dt);
-    const hitObstacle = state.invulnerableFor === 0 ? obstacles.find((obstacle) => overlaps(runnerBox(), obstacle)) : undefined;
+
+    const fall = findFall();
+    if (fall) {
+      events.push({ type: "fall", cause: fall.cause });
+      if (loseHealth()) respawnAt(fall.respawnDistance);
+      return;
+    }
+
+    const hitObstacle = state.invulnerableFor === 0 ? solidObstacles.find((obstacle) => overlaps(runnerBox(), obstacle)) : undefined;
     if (hitObstacle) {
-      state.health -= 1;
-      state.invulnerableFor = tuning.invulnerabilityDuration;
       events.push({ type: "hit", obstacle: hitObstacle.kind });
-      if (state.health <= 0) {
-        state.status = "failed";
-        events.push({ type: "failed" });
+      if (loseHealth()) state.invulnerableFor = tuning.invulnerabilityDuration;
+    }
+  }
+
+  /** Take 1 Health; fail the Run at 0. Returns whether the Runner is still going. */
+  function loseHealth(): boolean {
+    state.health -= 1;
+    if (state.health > 0) return true;
+    state.status = "failed";
+    events.push({ type: "failed" });
+    return false;
+  }
+
+  /** A Fall happens when the Runner is on the ground past an open Edge or over a Gap. Falls are never prevented. */
+  function findFall(): { cause: FallCause; respawnDistance: number } | null {
+    if (state.height > 0) return null;
+    if (leftTrackAt !== null) {
+      return { cause: "edge", respawnDistance: leftTrackAt - level.speed * tuning.edgeRespawnBackTime };
+    }
+    const gap = gaps.find((g) => g.distance <= state.distance && state.distance < g.distance + g.depth);
+    if (gap) return { cause: "gap", respawnDistance: gap.distance - level.speed * tuning.gapRespawnLeadTime };
+    return null;
+  }
+
+  /** Put the Runner back on the Track, centred and invulnerable, clear of any Obstacle or Gap. */
+  function respawnAt(distance: number): void {
+    state.distance = clearRespawnDistance(distance);
+    state.offset = 0;
+    leftTrackAt = null;
+    state.height = 0;
+    activeMove = null;
+    state.move = null;
+    state.bodyHeight = tuning.runnerHeight;
+    state.invulnerableFor = tuning.invulnerabilityDuration;
+    events.push({ type: "respawn" });
+  }
+
+  /** Move a Respawn point back until a centred Runner there is clear of every Obstacle and Gap. */
+  function clearRespawnDistance(distance: number): number {
+    const half = tuning.runnerWidth / 2;
+    let point = Math.max(0, distance);
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const obstacle of obstacles) {
+        const blocksCentre = obstacle.left < half && -half < obstacle.right;
+        const start = obstacle.distance - tuning.respawnClearance - half;
+        const end = obstacle.distance + obstacle.depth + half;
+        if (blocksCentre && start < point && point < end) {
+          point = Math.max(0, start);
+          moved = true;
+        }
       }
     }
+    return point;
   }
 
   function runnerBox(): TrackBox {

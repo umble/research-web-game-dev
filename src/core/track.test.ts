@@ -104,4 +104,23 @@ describe("Track", () => {
     expect(slowest).toBeGreaterThan(10 * 0.98);
     expect(fastest).toBeLessThan(10 * 1.02);
   });
+
+  it("lists where each Edge is walled, merging overlapping Side Walls, so open Edges can be drawn", () => {
+    const run = startRun({
+      id: "test-walls",
+      speed: 10,
+      track: {
+        points: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -100 }],
+        width: 6,
+        sideWalls: [
+          { side: "both", from: 0, to: 30 },
+          { side: "left", from: 20, to: 50 },
+          { side: "right", from: 70, to: 90 },
+        ],
+      },
+    });
+
+    expect(run.track.walledStretches("left")).toEqual([[0, 50]]);
+    expect(run.track.walledStretches("right")).toEqual([[0, 30], [70, 90]]);
+  });
 });

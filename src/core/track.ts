@@ -1,4 +1,4 @@
-import type { TrackDefinition, Vec3 } from "./level";
+import type { EdgeSide, SideWall, TrackDefinition, Vec3 } from "./level";
 
 /** A position on the Track, in Track coordinates. */
 export interface TrackPosition {
@@ -24,6 +24,12 @@ export interface Track {
   readonly length: number;
   /** Width of the Track, in metres. */
   readonly width: number;
+  /** Stretches of Edge with a Side Wall; every other Edge is open. */
+  readonly sideWalls: readonly SideWall[];
+  /** The stretches of that Edge with a Side Wall, as sorted, non-overlapping [from, to] pairs. */
+  walledStretches(side: EdgeSide): readonly (readonly [number, number])[];
+  /** Whether that Edge has a Side Wall at this distance. */
+  hasSideWall(side: EdgeSide, distance: number): boolean;
   /** Convert a Track position into a world position and heading. */
   toWorld(position: TrackPosition): WorldPose;
 }
@@ -42,9 +48,17 @@ export function createTrack(definition: TrackDefinition): Track {
   const samples = sampleByDistance(definition.points);
   const length = samples[samples.length - 1]!.distance;
 
+  const sideWalls = definition.sideWalls ?? [];
+  const walled = { left: mergedWallStretches(sideWalls, "left"), right: mergedWallStretches(sideWalls, "right") };
+
   return {
     length,
     width: definition.width,
+    sideWalls,
+    walledStretches: (side) => walled[side],
+    hasSideWall(side, distance) {
+      return walled[side].some(([from, to]) => from <= distance && distance <= to);
+    },
     toWorld({ distance, offset, height }) {
       const i = segmentIndexAt(samples, distance);
       const a = samples[i]!;
@@ -107,6 +121,20 @@ function catmullRom(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, t: number): Vec3 {
   const b1 = mix(a1, a2, 0, t2);
   const b2 = mix(a2, a3, t1, t3);
   return mix(b1, b2, t1, t2);
+}
+
+function mergedWallStretches(walls: readonly SideWall[], side: EdgeSide): [number, number][] {
+  const stretches = walls
+    .filter((wall) => wall.side === side || wall.side === "both")
+    .map((wall): [number, number] => [wall.from, wall.to])
+    .sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const [from, to] of stretches) {
+    const last = merged[merged.length - 1];
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else merged.push([from, to]);
+  }
+  return merged;
 }
 
 /** Index of the sample that starts the segment containing `distance`; clamps to the end segments. */
