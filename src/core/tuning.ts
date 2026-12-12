@@ -42,6 +42,16 @@ export interface Tuning {
   coinStarShare: number;
   /** Default height of a Coin's centre above the Track, in metres. */
   coinHeight: number;
+  /** Sideways drag, in CSS pixels, before a touch counts as steering. */
+  touchDragStartDistance: number;
+  /** Sideways drag, in CSS pixels, that gives full steer. */
+  touchFullSteerDistance: number;
+  /** Vertical distance, in CSS pixels, a flick must cover. */
+  touchFlickDistance: number;
+  /** Vertical speed, in CSS pixels per second, a flick must reach, measured from the touch's start. */
+  touchFlickMinSpeed: number;
+  /** Time from the touch's start, in seconds, within which a flick must happen. */
+  touchFlickMaxTime: number;
 }
 
 export const defaultTuning: Tuning = {
@@ -66,4 +76,9 @@ export const defaultTuning: Tuning = {
   coinSize: 0.6,
   coinStarShare: 0.8,
   coinHeight: 1,
+  touchDragStartDistance: 12,
+  touchFullSteerDistance: 60,
+  touchFlickDistance: 40,
+  touchFlickMinSpeed: 300,
+  touchFlickMaxTime: 0.3,
 };

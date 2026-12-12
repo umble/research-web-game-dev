@@ -8,6 +8,15 @@ export interface Hud {
   showResult(result: RunResult): void;
   /** Hide every screen, ready for a new Run. */
   reset(): void;
+  /** Show the on-screen pause button, for players without a keyboard. */
+  showTouchControls(): void;
+}
+
+export interface HudActions {
+  /** Start the Level again: from Retry, and from Play on the placeholder menu screen. */
+  retry(): void;
+  /** The player paused or resumed the Run. */
+  pauseChanged(paused: boolean): void;
 }
 
 const css = `
@@ -29,6 +38,8 @@ const css = `
 .hud-buttons { display: flex; gap: 16px; }
 .hud-screen button { font-size: 22px; padding: 10px 32px; border: 0; border-radius: 8px; background: #ff7a1a; color: #fff; cursor: pointer; }
 .hud-screen button.secondary { background: #fff2; }
+.hud-pause { position: absolute; top: 56px; right: 20px; display: none; width: 48px; height: 48px; border: 0; border-radius: 50%;
+  background: #0006; color: #fff; font-size: 20px; pointer-events: auto; cursor: pointer; }
 `;
 
 const buttons = `
@@ -37,8 +48,7 @@ const buttons = `
     <button type="button" class="secondary" data-action="menu">Menu</button>
   </div>`;
 
-/** `onRetry` starts the Level again; it is called from Retry, and from Play on the placeholder menu screen. */
-export function createHud(container: HTMLElement, maxHealth: number, onRetry: () => void): Hud {
+export function createHud(container: HTMLElement, maxHealth: number, actions: HudActions): Hud {
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
@@ -51,6 +61,11 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
       <div class="hud-progress-fill"></div>
     </div>
     <div class="hud-coins" aria-label="Coins"></div>
+    <button type="button" class="hud-pause" aria-label="Pause">❚❚</button>
+    <div class="hud-screen hud-paused" role="dialog" aria-label="Paused">
+      <h1>Paused</h1>
+      <div class="hud-buttons"><button type="button" data-action="resume">Resume</button></div>
+    </div>
     <div class="hud-screen hud-failed" role="dialog" aria-label="Run failed">
       <h1>Run failed</h1>
       ${buttons}
@@ -75,24 +90,42 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
   const failed = root.querySelector<HTMLElement>(".hud-failed")!;
   const finished = root.querySelector<HTMLElement>(".hud-finished")!;
   const menu = root.querySelector<HTMLElement>(".hud-menu")!;
+  const paused = root.querySelector<HTMLElement>(".hud-paused")!;
+  const pauseButton = root.querySelector<HTMLButtonElement>(".hud-pause")!;
   const stars = finished.querySelector<HTMLElement>(".hud-stars")!;
   const resultCoins = finished.querySelector<HTMLElement>(".hud-result-coins")!;
 
   for (const button of root.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
     button.addEventListener("click", () => {
       if (button.dataset.action === "menu") showScreen(menu);
-      else onRetry();
+      else if (button.dataset.action === "resume") setPaused(false);
+      else actions.retry();
     });
   }
+  pauseButton.addEventListener("click", () => setPaused(true));
 
   let shownHealth = -1;
   let shownProgress = -1;
   let shownCoins = "";
   let shownFailed = false;
+  let touchControls = false;
+  let running = true;
+  let isPaused = false;
+
+  function setPaused(pause: boolean): void {
+    isPaused = pause;
+    showScreen(pause ? paused : null);
+    updatePauseButton();
+    actions.pauseChanged(pause);
+  }
+
+  function updatePauseButton(): void {
+    pauseButton.style.display = touchControls && running && !isPaused ? "block" : "none";
+  }
 
   /** Show one of the full screens, or none, and focus its first button. */
   function showScreen(screen: HTMLElement | null): void {
-    for (const s of [failed, finished, menu]) s.style.display = s === screen ? "flex" : "none";
+    for (const s of [failed, finished, menu, paused]) s.style.display = s === screen ? "flex" : "none";
     screen?.querySelector("button")?.focus();
   }
 
@@ -113,6 +146,10 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
         shownCoins = coinText;
         coins.textContent = coinText;
       }
+      if ((state.status === "running") !== running) {
+        running = state.status === "running";
+        updatePauseButton();
+      }
       const isFailed = state.status === "failed";
       if (isFailed !== shownFailed) {
         shownFailed = isFailed;
@@ -127,7 +164,12 @@ export function createHud(container: HTMLElement, maxHealth: number, onRetry: ()
     },
     reset() {
       shownFailed = false;
+      if (isPaused) setPaused(false);
       showScreen(null);
+    },
+    showTouchControls() {
+      touchControls = true;
+      updatePauseButton();
     },
   };
 }
