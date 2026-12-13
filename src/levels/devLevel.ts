@@ -1,46 +1,5 @@
-import type { CoinSpec, Level, ObstaclePattern } from "../core/level";
-
-/** `count` Coins in a line along the Track, 3 m apart, starting at `at`. */
-function coinRow(at: number, count: number, offset: number, height?: number): CoinSpec[] {
-  return Array.from({ length: count }, (_, i) => ({ at: at + i * 3, offset, height }));
-}
-
-const jumpOne: ObstaclePattern = {
-  id: "jump-one",
-  obstacles: [{ kind: "barrier", at: 0 }],
-  coins: coinRow(-3, 3, 0, 2.2), // above the Barrier: Jump for them
-};
-const slideOne: ObstaclePattern = {
-  id: "slide-one",
-  obstacles: [{ kind: "overhead", at: 0 }],
-  coins: coinRow(-3, 3, 0, 0.4), // under the Overhead: Slide for them
-};
-const blockLeft: ObstaclePattern = {
-  id: "block-left",
-  obstacles: [{ kind: "block", at: 0, offset: -1.5, width: 3 }],
-  coins: coinRow(-6, 4, 1.5),
-};
-const blockRight: ObstaclePattern = {
-  id: "block-right",
-  obstacles: [{ kind: "block", at: 0, offset: 1.5, width: 3 }],
-  coins: coinRow(-6, 4, -1.5),
-};
-const weave: ObstaclePattern = {
-  id: "weave",
-  obstacles: [
-    { kind: "block", at: 0, offset: -1.5, width: 3 },
-    { kind: "block", at: 18, offset: 1.5, width: 3 },
-  ],
-  coins: [...coinRow(-3, 3, 1.5), ...coinRow(15, 3, -1.5)],
-};
-const gap: ObstaclePattern = { id: "gap", obstacles: [{ kind: "gap", at: 0, length: 3 }] };
-const jumpThenSlide: ObstaclePattern = {
-  id: "jump-then-slide",
-  obstacles: [
-    { kind: "barrier", at: 0 },
-    { kind: "overhead", at: 16 },
-  ],
-};
+import type { Level } from "../core/level";
+import { blockLeft, blockRight, gap, jumpOne, jumpThenSlide, slideOne, weave } from "./patterns";
 
 /** A winding, hilly Level used while the real Levels are built. */
 export const devLevel: Level = {
