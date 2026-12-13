@@ -30,6 +30,19 @@ describe("finding a way through", () => {
     expect(findWayThrough(patternLevel(passable, { speed: 12, width: 6 })).passed).toBe(true);
   });
 
+  it.each(["boost", "shield", "heal", "magnet"] as const)("does not count on a %s Power-up: the player might miss it", (kind) => {
+    const level = patternLevel(
+      {
+        id: `${kind} before a full-width block`,
+        obstacles: [{ kind: "block", at: 10, offset: 0, width: 6 }],
+        powerUps: [{ kind, at: 0, offset: 0 }],
+      },
+      { speed: 12, width: 6 },
+    );
+    // With a Boost or Shield in the way, running straight on would get through; the checker must not.
+    expect(findWayThrough(level)).toMatchObject({ passed: false, reason: "no way through" });
+  });
+
   it.each(["left", "right"] as const)("undoes an early choice of lane when the %s lane is blocked far ahead", (blocked) => {
     // A divider 72 m (6 s) long splits the Track into two lanes; one lane is blocked where it ends.
     const divider = Array.from({ length: 120 }, (_, i): ObstacleSpec => ({ kind: "block", at: i * 0.6, offset: 0, width: 1 }));

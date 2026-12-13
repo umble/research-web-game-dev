@@ -57,6 +57,22 @@ export interface ObstaclePattern {
   obstacles: ObstacleSpec[];
   /** Coins placed with the Obstacles, positioned the same way. */
   coins?: CoinSpec[];
+  /** Power-ups placed with the Obstacles, positioned the same way. */
+  powerUps?: PowerUpSpec[];
+}
+
+/** The four Power-up kinds. */
+export type PowerUpKind = "shield" | "heal" | "magnet" | "boost";
+
+/** One Power-up in an Obstacle Pattern, positioned relative to where the pattern starts. */
+export interface PowerUpSpec {
+  kind: PowerUpKind;
+  /** Distance from the start of the pattern, in metres. */
+  at: number;
+  /** Sideways position across the Track, in metres; positive is right. */
+  offset: number;
+  /** Height of the Power-up's centre above the Track, in metres. Defaults to the tuning's Power-up height. */
+  height?: number;
 }
 
 /** One Coin in an Obstacle Pattern, positioned relative to where the pattern starts. */

@@ -1,5 +1,10 @@
-import type { Level } from "../core/level";
+import type { Level, ObstaclePattern, PowerUpSpec } from "../core/level";
 import { blockLeft, blockRight, gap, jumpOne, jumpThenSlide, slideOne, weave } from "./patterns";
+
+/** A copy of `pattern` with a Power-up placed in it, ahead of its Obstacles. */
+function withPowerUp(pattern: ObstaclePattern, powerUp: PowerUpSpec): ObstaclePattern {
+  return { ...pattern, id: `${pattern.id}+${powerUp.kind}`, powerUps: [...(pattern.powerUps ?? []), powerUp] };
+}
 
 /** A winding, hilly Level used while the real Levels are built. */
 export const devLevel: Level = {
@@ -35,23 +40,23 @@ export const devLevel: Level = {
   patterns: [
     { at: 60, pattern: blockLeft },
     { at: 110, pattern: jumpOne },
-    { at: 160, pattern: blockRight },
+    { at: 160, pattern: withPowerUp(blockRight, { kind: "magnet", at: -12, offset: 0 }) },
     { at: 210, pattern: slideOne },
-    { at: 270, pattern: weave },
+    { at: 270, pattern: withPowerUp(weave, { kind: "shield", at: -8, offset: 1.5 }) },
     { at: 340, pattern: jumpThenSlide },
     { at: 385, pattern: gap },
     { at: 410, pattern: blockLeft },
     { at: 450, pattern: jumpOne },
-    { at: 500, pattern: weave },
+    { at: 500, pattern: withPowerUp(weave, { kind: "boost", at: -10, offset: 0 }) },
     { at: 570, pattern: slideOne },
     { at: 620, pattern: jumpThenSlide },
     { at: 655, pattern: gap },
-    { at: 700, pattern: blockRight },
+    { at: 700, pattern: withPowerUp(blockRight, { kind: "heal", at: -8, offset: -1.5 }) },
     { at: 740, pattern: weave },
     { at: 810, pattern: jumpOne },
     { at: 850, pattern: slideOne },
     { at: 880, pattern: gap },
-    { at: 900, pattern: jumpThenSlide },
+    { at: 900, pattern: withPowerUp(jumpThenSlide, { kind: "shield", at: -8, offset: 0 }) },
     { at: 970, pattern: weave },
   ],
 };

@@ -66,4 +66,21 @@ describe("forking a Run", () => {
 
     expect(events.find((e) => e.type === "finished")).toMatchObject({ result: { healthLost: 1 } });
   });
+
+  it("keeps Power-ups and smashed Obstacles separate between a Run and its fork", () => {
+    const boosted: Level = {
+      ...level,
+      patterns: [{ at: 0, pattern: { id: "boost", obstacles: [{ kind: "block", at: 40, offset: 0, width: 6 }], powerUps: [{ kind: "boost", at: 10, offset: 0 }] } }],
+    };
+    const original = startRun(boosted);
+    drive(original, 0.5, { steer: 0 });
+
+    const fork = original.fork();
+    drive(fork, 4, { steer: 0 }); // takes the Boost, then smashes through the Block
+
+    expect(fork.powerUps[0]?.collected).toBe(true);
+    expect(fork.obstacles.some((o) => o.smashed)).toBe(true);
+    expect(original.powerUps[0]?.collected).toBe(false);
+    expect(original.obstacles.some((o) => o.smashed)).toBe(false);
+  });
 });

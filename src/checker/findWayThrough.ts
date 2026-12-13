@@ -11,6 +11,7 @@ export interface TimedInput {
 }
 
 export type CheckResult =
+  /** `inputs` drive the Level with its Power-ups left out, as the search saw it. */
   | { readonly passed: true; readonly inputs: readonly TimedInput[] }
   | {
       readonly passed: false;
@@ -37,14 +38,17 @@ const STEERS = [0, -1, 1] as const;
 /**
  * Search for a way to the Finish Line without losing Health, by steering and starting Moves.
  *
+ * Power-ups are left out: they are optional pickups the player might miss, so content must be
+ * passable without a Shield to absorb a Hit or a Boost to smash through.
+ *
  * It drives the Run only through its public interface: at each decision it forks the Run and tries
  * each input; a branch that loses Health is abandoned. Situations already found to be dead ends are
  * remembered, so none is explored twice, and the search is complete: unless it reaches `maxBranches`,
  * "no way through" means there really is none at this decision interval.
  *
- * A situation is the decision number (which fixes the distance, at the Level's constant speed), the
- * sideways offset, and the current Move with how long ago it started. Anything new that changes what
- * can happen next, such as a speed change, must be added to it, or passable branches could be pruned.
+ * A situation is the decision number (which fixes the distance, at the Level's constant speed, with no
+ * Boost), the sideways offset, and the current Move with how long ago it started. Anything new that
+ * changes what can happen next must be added to it, or passable branches could be pruned.
  */
 export function findWayThrough(level: Level, options: CheckOptions = {}): CheckResult {
   const fixedDt = options.tuning?.fixedDt ?? defaultTuning.fixedDt;
@@ -57,7 +61,7 @@ export function findWayThrough(level: Level, options: CheckOptions = {}): CheckR
     ...moves.flatMap((move) => STEERS.map((steer) => ({ steer, move }))),
   ];
 
-  const start = startRun(level, options);
+  const start = startRun(withoutPowerUps(level), options);
   const startingHealth = start.state.health;
   const deadEnds = new Set<string>();
   const route: TimedInput[] = [];
@@ -102,6 +106,10 @@ export function findWayThrough(level: Level, options: CheckOptions = {}): CheckR
 
   if (explore(start, 0, 0)) return { passed: true, inputs: route };
   return { passed: false, reason: branches >= maxBranches ? "search limit reached" : "no way through", furthest };
+}
+
+function withoutPowerUps(level: Level): Level {
+  return { ...level, patterns: level.patterns?.map(({ at, pattern }) => ({ at, pattern: { ...pattern, powerUps: [] } })) };
 }
 
 /** Run-up before a pattern, and run-out after it, in seconds at the test Level's speed. */
