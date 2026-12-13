@@ -1,0 +1,41 @@
+# Type check, test (including the Obstacle Pattern pass-through checker) and build.
+# Runs on every pull request and on pushes to main and development; other workflows,
+# such as the deploy, run the same checks by calling this one.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, development]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Type check, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
