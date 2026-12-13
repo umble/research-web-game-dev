@@ -69,7 +69,7 @@ window.addEventListener("resize", () => {
 
 /** Show the current Run from its start, with the camera snapped into place. */
 function showRunStart(): void {
-  world.update(run.state, run.coins, 0);
+  world.update(run, 0);
   cameraRig.snap(world.cameraTarget);
   hud.reset();
   hud.update(run.state, run.coins.length);
@@ -82,7 +82,7 @@ function restart(): void {
 }
 
 let paused = false;
-const hud = createHud(container, tuning.startingHealth, {
+const hud = createHud(container, tuning, {
   retry: restart,
   pauseChanged(pause) {
     paused = pause;
@@ -103,7 +103,7 @@ renderer.setAnimationLoop((now) => {
   touch = fromTouch.touch;
   if (!paused) run.step(dt, mergeKeyboardAndTouch(fromKeys.input, fromTouch.input));
   for (const event of run.events) if (event.type === "finished") hud.showResult(event.result);
-  world.update(run.state, run.coins, paused ? 0 : dt);
+  world.update(run, paused ? 0 : dt);
   cameraRig.update(world.cameraTarget, dt);
   hud.update(run.state, run.coins.length);
   renderer.render(world.scene, cameraRig.camera);

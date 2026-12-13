@@ -1,7 +1,8 @@
-import type { Level, ObstacleKind } from "./level";
+import type { Level, ObstacleKind, PowerUpKind } from "./level";
 import { coinBox, resolveCoins, type Coin } from "./coins";
 import { defaultMoves, type Move, type MoveName } from "./moves";
 import { overlaps, resolveObstacles, type Obstacle, type TrackBox } from "./obstacles";
+import { powerUpBox, resolvePowerUps, type PowerUp } from "./powerUps";
 import { createTrack, type Track, type TrackPosition } from "./track";
 import { defaultTuning, type Tuning } from "./tuning";
 
@@ -30,6 +31,12 @@ export interface RunState extends TrackPosition {
   progress: number;
   /** Coins collected this Run. */
   coinsCollected: number;
+  /** Whether a Shield is waiting to absorb the next Hit. */
+  shielded: boolean;
+  /** Seconds of Magnet left; 0 when no Magnet is active. */
+  magnetFor: number;
+  /** Seconds of Boost left; 0 when no Boost is active. */
+  boostFor: number;
 }
 
 /** How the Runner left the Track: over an open Edge, or into a Gap. */
@@ -42,6 +49,11 @@ export type RunEvent =
   | { type: "fall"; cause: FallCause }
   | { type: "respawn" }
   | { type: "coinCollected"; coinIndex: number }
+  | { type: "powerUpCollected"; kind: PowerUpKind; powerUpIndex: number }
+  /** A Shield took a Hit instead of the Runner; no Health was lost. */
+  | { type: "shieldAbsorbed"; obstacle: ObstacleKind }
+  /** A Boosted Runner went through an Obstacle without a Hit. `obstacleIndex` is an index into `Run.obstacles`. */
+  | { type: "smashed"; obstacle: ObstacleKind; obstacleIndex: number }
   | { type: "failed" }
   | { type: "finished"; result: RunResult };
 
@@ -63,8 +75,10 @@ export interface Run {
   readonly finishLine: number;
   /** Every Coin on the Track, in order along it; `collected` shows which are gone. A `coinCollected` event's `coinIndex` is an index into this. */
   readonly coins: readonly Readonly<Coin>[];
-  /** Every Obstacle on the Track, in order along it. */
-  readonly obstacles: readonly Obstacle[];
+  /** Every Obstacle on the Track, in order along it; `smashed` shows which a Boost has gone through. */
+  readonly obstacles: readonly Readonly<Obstacle>[];
+  /** Every Power-up on the Track, in order along it; `collected` shows which are gone. */
+  readonly powerUps: readonly Readonly<PowerUp>[];
   /** What happened during the latest `step`, in order. */
   readonly events: readonly RunEvent[];
   /** Advance the Run by `dt` seconds of real time. */
@@ -92,8 +106,12 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     invulnerableFor: 0,
     progress: 0,
     coinsCollected: 0,
+    shielded: false,
+    magnetFor: 0,
+    boostFor: 0,
   };
   const coins = resolveCoins(level.patterns ?? [], tuning);
+  const powerUps = resolvePowerUps(level.patterns ?? [], tuning);
   let healthLost = 0;
   const finishLine = level.finishLine ?? track.length;
   const obstacles = resolveObstacles(level.patterns ?? [], track.width, tuning);
@@ -128,7 +146,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     state.height = activeMove ? activeMove.move.height(activeMove.elapsed, tuning) : 0;
     state.bodyHeight = activeMove ? activeMove.move.bodyHeight(activeMove.elapsed, tuning) : tuning.runnerHeight;
 
-    state.distance += level.speed * dt;
+    const boosted = state.boostFor > 0;
+    state.distance += level.speed * (boosted ? tuning.boostSpeedMultiplier : 1) * dt;
     state.offset = clamp(
       state.offset + steer * tuning.sideSpeed * dt,
       track.hasSideWall("left", state.distance) ? -wallOffset : -Infinity,
@@ -140,6 +159,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     else if (leftTrackAt === null) leftTrackAt = state.distance;
 
     state.invulnerableFor = Math.max(0, state.invulnerableFor - dt);
+    state.magnetFor = Math.max(0, state.magnetFor - dt);
+    state.boostFor = Math.max(0, state.boostFor - dt);
 
     const fall = findFall();
     if (fall) {
@@ -148,6 +169,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
       return;
     }
 
+    collectPowerUps();
+    if (state.magnetFor > 0) pullCoins(dt);
     collectCoins();
 
     updateProgress();
@@ -158,10 +181,70 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
       return;
     }
 
-    const hitObstacle = state.invulnerableFor === 0 ? solidObstacles.find((obstacle) => overlaps(runnerBox(), obstacle)) : undefined;
+    // A Boost (if it was running at the start of this tick) smashes through, even while invulnerable.
+    if (boosted) {
+      const runner = runnerBox();
+      solidObstacles.forEach((obstacle) => {
+        if (!obstacle.smashed && overlaps(runner, obstacle)) {
+          obstacle.smashed = true;
+          events.push({ type: "smashed", obstacle: obstacle.kind, obstacleIndex: obstacles.indexOf(obstacle) });
+        }
+      });
+      return;
+    }
+
+    const hitObstacle =
+      state.invulnerableFor === 0 ? solidObstacles.find((obstacle) => !obstacle.smashed && overlaps(runnerBox(), obstacle)) : undefined;
     if (hitObstacle) {
-      events.push({ type: "hit", obstacle: hitObstacle.kind });
-      if (loseHealth()) state.invulnerableFor = tuning.invulnerabilityDuration;
+      if (state.shielded) {
+        state.shielded = false;
+        events.push({ type: "shieldAbsorbed", obstacle: hitObstacle.kind });
+        state.invulnerableFor = tuning.invulnerabilityDuration;
+      } else {
+        events.push({ type: "hit", obstacle: hitObstacle.kind });
+        if (loseHealth()) state.invulnerableFor = tuning.invulnerabilityDuration;
+      }
+    }
+  }
+
+  function collectPowerUps(): void {
+    const runner = runnerBox();
+    powerUps.forEach((powerUp, index) => {
+      if (powerUp.collected || !overlaps(runner, powerUpBox(powerUp, tuning))) return;
+      powerUp.collected = true;
+      events.push({ type: "powerUpCollected", kind: powerUp.kind, powerUpIndex: index });
+      switch (powerUp.kind) {
+        case "shield":
+          state.shielded = true;
+          break;
+        case "heal":
+          state.health = Math.min(tuning.startingHealth, state.health + 1);
+          break;
+        case "magnet":
+          state.magnetFor = tuning.magnetDuration;
+          break;
+        case "boost":
+          state.boostFor = tuning.boostDuration;
+          break;
+      }
+    });
+  }
+
+  /** Move every uncollected Coin within the Magnet's reach straight towards the Runner's centre. */
+  function pullCoins(dt: number): void {
+    const centreHeight = state.height + state.bodyHeight / 2;
+    const step = tuning.magnetPullSpeed * dt;
+    for (const coin of coins) {
+      if (coin.collected) continue;
+      const dd = state.distance - coin.distance;
+      const doff = state.offset - coin.offset;
+      const dh = centreHeight - coin.height;
+      const gap = Math.hypot(dd, doff, dh);
+      if (gap > tuning.magnetRadius || gap === 0) continue;
+      const share = Math.min(1, step / gap);
+      coin.distance += dd * share;
+      coin.offset += doff * share;
+      coin.height += dh * share;
     }
   }
 
@@ -258,6 +341,7 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     state,
     coins,
     obstacles,
+    powerUps,
     track,
     finishLine,
     events,

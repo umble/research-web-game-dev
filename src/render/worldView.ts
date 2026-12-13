@@ -2,10 +2,12 @@ import * as THREE from "three";
 import type { EdgeSide, ObstacleKind } from "../core/level";
 import type { Coin } from "../core/coins";
 import type { Obstacle } from "../core/obstacles";
+import type { PowerUp } from "../core/powerUps";
 import type { RunState } from "../core/run";
 import type { Track, TrackPosition } from "../core/track";
 import type { Tuning } from "../core/tuning";
 import type { CameraTarget } from "./cameraRig";
+import { POWER_UP_COLOURS } from "./powerUpColours";
 
 const MARKER_SPACING = 10;
 const MARKER_LENGTH = 0.4;
@@ -25,6 +27,11 @@ const FINISH_LINE_SQUARE = 0.75;
 /** How fast the Runner blinks while invulnerable, in blinks per second. */
 const BLINK_RATE = 10;
 
+/** How fast Power-ups spin, in radians per second. */
+const POWER_UP_SPIN = 2;
+const RUNNER_COLOUR = "#ff7a1a";
+const BOOSTED_RUNNER_COLOUR = POWER_UP_COLOURS.boost;
+
 /** Each Obstacle kind has its own colour, so the player can tell from afar what it needs. */
 const OBSTACLE_COLOURS: Record<Exclude<ObstacleKind, "gap">, string> = {
   barrier: "#ffd23f",
@@ -37,22 +44,31 @@ export interface WorldLayout {
   readonly track: Track;
   readonly obstacles: readonly Obstacle[];
   readonly coins: readonly Readonly<Coin>[];
+  readonly powerUps: readonly Readonly<PowerUp>[];
   readonly finishLine: number;
+}
+
+/** What changes as a Run goes: the Runner, and what has been collected or smashed. Laid out like the layout the view was built from. */
+export interface WorldFrame {
+  readonly state: Readonly<RunState>;
+  readonly coins: readonly Readonly<Coin>[];
+  readonly obstacles: readonly Readonly<Obstacle>[];
+  readonly powerUps: readonly Readonly<PowerUp>[];
 }
 
 /** The 3D scene for one Level: Track, Obstacles, Coins, Finish Line and Runner. It only reads Run state and asks the core Track for positions. */
 export interface WorldView {
   readonly scene: THREE.Scene;
   /**
-   * Show the latest Run state: place the Runner, and hide the Coins already collected.
-   * `coins` must be laid out like the ones the view was built from: the same Level's Coins, from any Run of it.
+   * Show the latest Run state: place the Runner, move pulled Coins, and hide what has been collected or smashed.
+   * `frame` must come from a Run of the same Level the view was built from.
    */
-  update(state: Readonly<RunState>, coins: readonly Readonly<Coin>[], dt: number): void;
+  update(frame: WorldFrame, dt: number): void;
   /** Where the camera should follow. */
   readonly cameraTarget: CameraTarget;
 }
 
-export function createWorldView({ track, obstacles, coins, finishLine }: WorldLayout, tuning: Tuning): WorldView {
+export function createWorldView({ track, obstacles, coins, powerUps, finishLine }: WorldLayout, tuning: Tuning): WorldView {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8ec5ff");
   scene.fog = new THREE.Fog("#8ec5ff", 60, 220);
@@ -76,9 +92,12 @@ export function createWorldView({ track, obstacles, coins, finishLine }: WorldLa
   scene.add(createMarkers(track, gaps));
   scene.add(createSideWalls(track));
   scene.add(createOpenEdgeLines(track, solid));
-  for (const obstacle of obstacles) {
-    if (obstacle.kind !== "gap") scene.add(createObstacleMesh(track, obstacle, OBSTACLE_COLOURS[obstacle.kind]));
-  }
+  const obstacleMeshes = obstacles.map((obstacle) => {
+    if (obstacle.kind === "gap") return null;
+    const mesh = createObstacleMesh(track, obstacle, OBSTACLE_COLOURS[obstacle.kind]);
+    scene.add(mesh);
+    return mesh;
+  });
 
   scene.add(createFinishLine(track, finishLine));
 
@@ -91,13 +110,45 @@ export function createWorldView({ track, obstacles, coins, finishLine }: WorldLa
     return mesh;
   });
   let coinAngle = 0;
+  /** Where each Coin mesh was last placed, so only Coins a Magnet moved are placed again. */
+  const shownCoinPositions = coins.map((coin) => ({ ...coin }));
+
+  const powerUpGeometry = new THREE.OctahedronGeometry(tuning.powerUpSize / 2);
+  const powerUpMeshes = powerUps.map((powerUp) => {
+    const colour = POWER_UP_COLOURS[powerUp.kind];
+    const mesh = new THREE.Mesh(
+      powerUpGeometry,
+      new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.5, roughness: 0.3 }),
+    );
+    mesh.position.copy(toVector(track, powerUp));
+    scene.add(mesh);
+    return mesh;
+  });
+  let powerUpAngle = 0;
 
   const runner = new THREE.Mesh(
     // Unit height, scaled each frame to the Runner's current body height.
     new THREE.BoxGeometry(tuning.runnerWidth, 1, tuning.runnerWidth),
-    new THREE.MeshStandardMaterial({ color: "#ff7a1a" }),
+    new THREE.MeshStandardMaterial({ color: RUNNER_COLOUR }),
   );
   scene.add(runner);
+  const runnerMaterial = runner.material;
+  const runnerColour = new THREE.Color(RUNNER_COLOUR);
+  const boostedColour = new THREE.Color(BOOSTED_RUNNER_COLOUR);
+
+  // A see-through bubble around the Runner while a Shield is waiting.
+  const shieldBubble = new THREE.Mesh(
+    new THREE.SphereGeometry(tuning.runnerHeight * 0.75, 24, 16),
+    new THREE.MeshStandardMaterial({
+      color: POWER_UP_COLOURS.shield,
+      emissive: POWER_UP_COLOURS.shield,
+      emissiveIntensity: 0.4,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    }),
+  );
+  scene.add(shieldBubble);
 
   const cameraTarget: CameraTarget = { position: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1) };
   const lookTarget = new THREE.Vector3();
@@ -105,17 +156,34 @@ export function createWorldView({ track, obstacles, coins, finishLine }: WorldLa
   return {
     scene,
     cameraTarget,
-    update(state, runCoins, dt) {
+    update({ state, coins: runCoins, obstacles: runObstacles, powerUps: runPowerUps }, dt) {
       coinAngle += COIN_SPIN * dt;
       coinMeshes.forEach((mesh, index) => {
-        mesh.visible = !runCoins[index]?.collected;
+        const coin = runCoins[index];
+        mesh.visible = !coin?.collected;
         mesh.rotation.y = coinAngle;
+        const shown = shownCoinPositions[index];
+        if (coin && shown && (coin.distance !== shown.distance || coin.offset !== shown.offset || coin.height !== shown.height)) {
+          Object.assign(shown, coin);
+          mesh.position.copy(toVector(track, coin));
+        }
+      });
+      obstacleMeshes.forEach((mesh, index) => {
+        if (mesh) mesh.visible = !runObstacles[index]?.smashed;
+      });
+      powerUpAngle += POWER_UP_SPIN * dt;
+      powerUpMeshes.forEach((mesh, index) => {
+        mesh.visible = !runPowerUps[index]?.collected;
+        mesh.rotation.y = powerUpAngle;
       });
 
       const body = track.toWorld({ ...state, height: state.height + state.bodyHeight / 2 });
       runner.position.set(body.position.x, body.position.y, body.position.z);
       runner.scale.y = state.bodyHeight;
       runner.visible = state.invulnerableFor === 0 || Math.floor(state.invulnerableFor * BLINK_RATE) % 2 === 0;
+      runnerMaterial.color.copy(state.boostFor > 0 ? boostedColour : runnerColour);
+      shieldBubble.visible = state.shielded;
+      shieldBubble.position.copy(runner.position);
       // Face along the Track's level heading, so the Runner stays upright on hills.
       lookTarget.set(body.position.x + body.heading.x, body.position.y, body.position.z + body.heading.z);
       runner.lookAt(lookTarget);

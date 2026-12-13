@@ -42,6 +42,20 @@ export interface Tuning {
   coinStarShare: number;
   /** Default height of a Coin's centre above the Track, in metres. */
   coinHeight: number;
+  /** Size of a Power-up's pickup box, in metres. */
+  powerUpSize: number;
+  /** Default height of a Power-up's centre above the Track, in metres. */
+  powerUpHeight: number;
+  /** How long a Magnet lasts, in seconds. */
+  magnetDuration: number;
+  /** A Magnet pulls in Coins whose centre is within this distance of the Runner's centre, in metres. */
+  magnetRadius: number;
+  /** How fast a Magnet pulls a Coin towards the Runner, in metres per second. Faster than the Runner, so pulled Coins catch up. */
+  magnetPullSpeed: number;
+  /** How long a Boost lasts, in seconds. */
+  boostDuration: number;
+  /** The Runner's forward speed during a Boost, as a multiple of the Level's speed. */
+  boostSpeedMultiplier: number;
   /** Sideways drag, in CSS pixels, before a touch counts as steering. */
   touchDragStartDistance: number;
   /** Sideways drag, in CSS pixels, that gives full steer. */
@@ -76,6 +90,13 @@ export const defaultTuning: Tuning = {
   coinSize: 0.6,
   coinStarShare: 0.8,
   coinHeight: 1,
+  powerUpSize: 0.9,
+  powerUpHeight: 1,
+  magnetDuration: 8,
+  magnetRadius: 7,
+  magnetPullSpeed: 30,
+  boostDuration: 5,
+  boostSpeedMultiplier: 1.5,
   touchDragStartDistance: 12,
   touchFullSteerDistance: 60,
   touchFlickDistance: 40,

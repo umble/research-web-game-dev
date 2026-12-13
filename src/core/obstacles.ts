@@ -18,6 +18,8 @@ export interface TrackBox {
 /** An Obstacle's box in Track coordinates, resolved from its pattern placement. */
 export interface Obstacle extends TrackBox {
   kind: ObstacleKind;
+  /** Whether a Boosted Runner has smashed through it this Run. A smashed Obstacle is gone and can no longer cause a Hit. */
+  smashed: boolean;
 }
 
 /** Turn a Level's pattern placements into Obstacle boxes, in order along the Track. */
@@ -29,7 +31,7 @@ export function resolveObstacles(placements: readonly PatternPlacement[], trackW
 
 function toBox(spec: ObstacleSpec, distance: number, trackWidth: number, tuning: Tuning): Obstacle {
   const full = { left: -trackWidth / 2, right: trackWidth / 2 };
-  const along = { kind: spec.kind, distance, depth: tuning.obstacleDepth };
+  const along = { kind: spec.kind, distance, depth: tuning.obstacleDepth, smashed: false };
   switch (spec.kind) {
     case "barrier":
       return { ...along, ...full, bottom: 0, top: tuning.barrierHeight };
@@ -39,7 +41,7 @@ function toBox(spec: ObstacleSpec, distance: number, trackWidth: number, tuning:
       return { ...along, left: spec.offset - spec.width / 2, right: spec.offset + spec.width / 2, bottom: 0, top: tuning.blockHeight };
     case "gap":
       // Nothing to touch, so no height: a Gap causes a Fall, which the Run checks separately.
-      return { kind: spec.kind, distance, depth: spec.length, ...full, bottom: 0, top: 0 };
+      return { kind: spec.kind, distance, depth: spec.length, ...full, bottom: 0, top: 0, smashed: false };
   }
 }
 
