@@ -1,4 +1,5 @@
 import type { RunResult, RunState } from "../core/run";
+import { appVersion } from "../version";
 
 /** On-screen display over the 3D view: Health, Coins and progress while running, and the screens after a Run. */
 export interface Hud {
@@ -38,6 +39,7 @@ const css = `
 .hud-buttons { display: flex; gap: 16px; }
 .hud-screen button { font-size: 22px; padding: 10px 32px; border: 0; border-radius: 8px; background: #ff7a1a; color: #fff; cursor: pointer; }
 .hud-screen button.secondary { background: #fff2; }
+.hud-version { position: absolute; right: 16px; bottom: 12px; font-size: 14px; opacity: 0.6; }
 .hud-pause { position: absolute; top: 56px; right: 20px; display: none; width: 48px; height: 48px; border: 0; border-radius: 50%;
   background: #0006; color: #fff; font-size: 20px; pointer-events: auto; cursor: pointer; }
 `;
@@ -80,6 +82,7 @@ export function createHud(container: HTMLElement, maxHealth: number, callbacks: 
       <h1>Menu</h1>
       <p>The main menu is coming soon.</p>
       <div class="hud-buttons"><button type="button" data-action="retry">Play</button></div>
+      <p class="hud-version" aria-label="Version">v${appVersion}</p>
     </div>`;
   container.appendChild(root);
 
