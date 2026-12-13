@@ -83,6 +83,8 @@ export interface Run {
   readonly events: readonly RunEvent[];
   /** Advance the Run by `dt` seconds of real time. */
   step(dt: number, input: RunInput): void;
+  /** A separate copy of this Run from this moment on, for trying out inputs; stepping either leaves the other alone. */
+  fork(): Run;
 }
 
 /** Allowance for floating-point error when comparing times, in seconds. */
@@ -100,29 +102,78 @@ export interface RunOptions {
 export function startRun(level: Level, options: RunOptions = {}): Run {
   const tuning: Tuning = { ...defaultTuning, ...options.tuning };
   const track = createTrack(level.track);
-  const state: RunState = { distance: 0, offset: 0, height: 0, status: "running", move: null,
-    bodyHeight: tuning.runnerHeight,
-    health: tuning.startingHealth,
-    invulnerableFor: 0,
-    progress: 0,
-    coinsCollected: 0,
-    shielded: false,
-    magnetFor: 0,
-    boostFor: 0,
+  const setup: RunSetup = {
+    level,
+    tuning,
+    track,
+    finishLine: level.finishLine ?? track.length,
+    moves: new Map((options.moves ?? defaultMoves).map((move) => [move.name, move])),
   };
-  const coins = resolveCoins(level.patterns ?? [], tuning);
-  const powerUps = resolvePowerUps(level.patterns ?? [], tuning);
-  let healthLost = 0;
-  const finishLine = level.finishLine ?? track.length;
-  const obstacles = resolveObstacles(level.patterns ?? [], track.width, tuning);
-  const moves = new Map((options.moves ?? defaultMoves).map((move) => [move.name, move]));
-  let activeMove: { move: Move; elapsed: number } | null = null;
-  let requestedMove: MoveName | null = null;
-  const events: RunEvent[] = [];
-  let accumulator = 0;
-  let steer = 0;
+  return runFrom(setup, {
+    state: { distance: 0, offset: 0, height: 0, status: "running", move: null,
+      bodyHeight: tuning.runnerHeight,
+      health: tuning.startingHealth,
+      invulnerableFor: 0,
+      progress: 0,
+      coinsCollected: 0,
+      shielded: false,
+      magnetFor: 0,
+      boostFor: 0,
+    },
+    coins: resolveCoins(level.patterns ?? [], tuning),
+    powerUps: resolvePowerUps(level.patterns ?? [], tuning),
+    obstacles: resolveObstacles(level.patterns ?? [], track.width, tuning),
+    healthLost: 0,
+    activeMove: null,
+    requestedMove: null,
+    accumulator: 0,
+    steer: 0,
+    leftTrackAt: null,
+  });
+}
+
+/** What a Run is made from and never changes: shared by a Run and its forks. */
+interface RunSetup {
+  readonly level: Level;
+  readonly tuning: Tuning;
+  readonly track: Track;
+  readonly finishLine: number;
+  readonly moves: ReadonlyMap<MoveName, Move>;
+}
+
+/** Everything about a Run that changes as it goes: what a fork copies. */
+interface RunMemory {
+  state: RunState;
+  /** Coins change as they are collected, and move while a Magnet pulls them. */
+  coins: Coin[];
+  powerUps: PowerUp[];
+  /** Obstacles change when a Boost smashes them. */
+  obstacles: Obstacle[];
+  healthLost: number;
+  activeMove: { move: Move; elapsed: number } | null;
+  requestedMove: MoveName | null;
+  accumulator: number;
+  steer: number;
   /** Where the Runner's centre went past an Edge, while it is still past it; null when over the Track. */
-  let leftTrackAt: number | null = null;
+  leftTrackAt: number | null;
+}
+
+function copyMemory(memory: RunMemory): RunMemory {
+  return {
+    ...memory,
+    state: { ...memory.state },
+    coins: memory.coins.map((coin) => ({ ...coin })),
+    powerUps: memory.powerUps.map((powerUp) => ({ ...powerUp })),
+    obstacles: memory.obstacles.map((obstacle) => ({ ...obstacle })),
+    activeMove: memory.activeMove && { ...memory.activeMove },
+  };
+}
+
+function runFrom(setup: RunSetup, memory: RunMemory): Run {
+  const { level, tuning, track, finishLine, moves } = setup;
+  // These objects are this Run's own (a fork copies them), so holding them here is safe.
+  const { state, coins, powerUps, obstacles } = memory;
+  const events: RunEvent[] = [];
   const solidObstacles = obstacles.filter((obstacle) => obstacle.kind !== "gap");
   const gaps = obstacles.filter((obstacle) => obstacle.kind === "gap");
   const halfWidth = track.width / 2;
@@ -130,33 +181,33 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   const wallOffset = Math.max(0, halfWidth - tuning.runnerWidth / 2);
 
   function tick(dt: number): void {
-    if (requestedMove !== null) {
-      const move = moves.get(requestedMove);
-      if (move && move.canStart(activeMove?.move.name ?? null)) {
-        activeMove = { move, elapsed: 0 };
+    if (memory.requestedMove !== null) {
+      const move = moves.get(memory.requestedMove);
+      if (move && move.canStart(memory.activeMove?.move.name ?? null)) {
+        memory.activeMove = { move, elapsed: 0 };
         events.push({ type: "moveStarted", move: move.name });
       }
-      requestedMove = null;
+      memory.requestedMove = null;
     }
-    if (activeMove) {
-      activeMove.elapsed += dt;
-      if (activeMove.elapsed >= activeMove.move.duration(tuning) - TIME_EPSILON) activeMove = null;
+    if (memory.activeMove) {
+      memory.activeMove.elapsed += dt;
+      if (memory.activeMove.elapsed >= memory.activeMove.move.duration(tuning) - TIME_EPSILON) memory.activeMove = null;
     }
-    state.move = activeMove?.move.name ?? null;
-    state.height = activeMove ? activeMove.move.height(activeMove.elapsed, tuning) : 0;
-    state.bodyHeight = activeMove ? activeMove.move.bodyHeight(activeMove.elapsed, tuning) : tuning.runnerHeight;
+    state.move = memory.activeMove?.move.name ?? null;
+    state.height = memory.activeMove ? memory.activeMove.move.height(memory.activeMove.elapsed, tuning) : 0;
+    state.bodyHeight = memory.activeMove ? memory.activeMove.move.bodyHeight(memory.activeMove.elapsed, tuning) : tuning.runnerHeight;
 
     const boosted = state.boostFor > 0;
     state.distance += level.speed * (boosted ? tuning.boostSpeedMultiplier : 1) * dt;
     state.offset = clamp(
-      state.offset + steer * tuning.sideSpeed * dt,
+      state.offset + memory.steer * tuning.sideSpeed * dt,
       track.hasSideWall("left", state.distance) ? -wallOffset : -Infinity,
       track.hasSideWall("right", state.distance) ? wallOffset : Infinity,
     );
 
     // Remember where the Runner's centre first went past an Edge; it may still be in the air.
-    if (Math.abs(state.offset) <= halfWidth) leftTrackAt = null;
-    else if (leftTrackAt === null) leftTrackAt = state.distance;
+    if (Math.abs(state.offset) <= halfWidth) memory.leftTrackAt = null;
+    else if (memory.leftTrackAt === null) memory.leftTrackAt = state.distance;
 
     state.invulnerableFor = Math.max(0, state.invulnerableFor - dt);
     state.magnetFor = Math.max(0, state.magnetFor - dt);
@@ -256,8 +307,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     // Allow for rounding in the share, so exactly 80% of the Coins always counts.
     const coinsNeeded = Math.ceil(tuning.coinStarShare * coins.length - SHARE_EPSILON);
     const enoughCoins = state.coinsCollected >= coinsNeeded;
-    const stars = 1 + (enoughCoins ? 1 : 0) + (healthLost === 0 ? 1 : 0);
-    return { coinsCollected: state.coinsCollected, coinsTotal: coins.length, healthLost, stars };
+    const stars = 1 + (enoughCoins ? 1 : 0) + (memory.healthLost === 0 ? 1 : 0);
+    return { coinsCollected: state.coinsCollected, coinsTotal: coins.length, healthLost: memory.healthLost, stars };
   }
 
   function collectCoins(): void {
@@ -274,7 +325,7 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   /** Take 1 Health; fail the Run at 0. Returns whether the Runner is still going. */
   function loseHealth(): boolean {
     state.health -= 1;
-    healthLost += 1;
+    memory.healthLost += 1;
     if (state.health > 0) return true;
     state.status = "failed";
     events.push({ type: "failed" });
@@ -284,8 +335,8 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   /** A Fall happens when the Runner is on the ground past an open Edge or over a Gap. Falls are never prevented. */
   function findFall(): { cause: FallCause; respawnDistance: number } | null {
     if (state.height > 0) return null;
-    if (leftTrackAt !== null) {
-      return { cause: "edge", respawnDistance: leftTrackAt - level.speed * tuning.edgeRespawnBackTime };
+    if (memory.leftTrackAt !== null) {
+      return { cause: "edge", respawnDistance: memory.leftTrackAt - level.speed * tuning.edgeRespawnBackTime };
     }
     const gap = gaps.find((g) => g.distance <= state.distance && state.distance < g.distance + g.depth);
     if (gap) return { cause: "gap", respawnDistance: gap.distance - level.speed * tuning.gapRespawnLeadTime };
@@ -296,9 +347,9 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
   function respawnAt(distance: number): void {
     state.distance = clearRespawnDistance(distance);
     state.offset = 0;
-    leftTrackAt = null;
+    memory.leftTrackAt = null;
     state.height = 0;
-    activeMove = null;
+    memory.activeMove = null;
     state.move = null;
     state.bodyHeight = tuning.runnerHeight;
     state.invulnerableFor = tuning.invulnerabilityDuration;
@@ -345,14 +396,17 @@ export function startRun(level: Level, options: RunOptions = {}): Run {
     track,
     finishLine,
     events,
+    fork() {
+      return runFrom(setup, copyMemory(memory));
+    },
     step(dt, input) {
       events.length = 0;
-      steer = clamp(input.steer, -1, 1);
-      if (input.move !== undefined) requestedMove = input.move;
-      accumulator += dt;
-      while (state.status === "running" && accumulator >= tuning.fixedDt - TIME_EPSILON) {
+      memory.steer = clamp(input.steer, -1, 1);
+      if (input.move !== undefined) memory.requestedMove = input.move;
+      memory.accumulator += dt;
+      while (state.status === "running" && memory.accumulator >= tuning.fixedDt - TIME_EPSILON) {
         tick(tuning.fixedDt);
-        accumulator -= tuning.fixedDt;
+        memory.accumulator -= tuning.fixedDt;
       }
     },
   };

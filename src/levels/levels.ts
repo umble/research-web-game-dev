@@ -1,7 +1,7 @@
 import type { Level } from "../core/level";
 import { devLevel } from "./devLevel";
 
-/** Every shipped Level, in unlock order: clearing one unlocks the next. */
+/** Every shipped Level, in unlock order: clearing one unlocks the next. content.test.ts checks each can be passed. */
 export const levels: readonly Level[] = [devLevel];
 
 /** Level ids in unlock order, for Progression. */
