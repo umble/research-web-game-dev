@@ -1,7 +1,9 @@
 import type { RunResult, RunState } from "../core/run";
+import type { Tuning } from "../core/tuning";
 import { appVersion } from "../version";
+import { POWER_UP_COLOURS } from "./powerUpColours";
 
-/** On-screen display over the 3D view: Health, Coins and progress while running, and the screens after a Run. */
+/** On-screen display over the 3D view: Health, Coins, progress and Power-up timers while running, and the screens after a Run. */
 export interface Hud {
   /** Show the latest Run state; `coinsTotal` is how many Coins the Level has. */
   update(state: Readonly<RunState>, coinsTotal: number): void;
@@ -24,6 +26,11 @@ const css = `
 .hud { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, sans-serif; color: #fff; }
 .hud-health { position: absolute; top: 16px; left: 20px; font-size: 32px; letter-spacing: 4px; text-shadow: 0 2px 4px #0008; }
 .hud-health .lost { opacity: 0.3; }
+.hud-powerups { position: absolute; top: 64px; left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.hud-powerup { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; text-shadow: 0 1px 3px #0008; }
+.hud-powerup-bar { width: 90px; height: 8px; border-radius: 4px; background: #0006; overflow: hidden; }
+.hud-powerup-fill { height: 100%; background: var(--colour); }
+.hud-powerup-name { color: var(--colour); min-width: 64px; }
 .hud-coins { position: absolute; top: 20px; right: 24px; font-size: 26px; font-weight: 600; text-shadow: 0 2px 4px #0008; }
 .hud-coins::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 8px; border-radius: 50%;
   background: #ffc61a; box-shadow: inset 0 0 0 3px #e0a000; vertical-align: -0.05em; }
@@ -50,7 +57,11 @@ const buttons = `
     <button type="button" class="secondary" data-action="menu">Menu</button>
   </div>`;
 
-export function createHud(container: HTMLElement, maxHealth: number, callbacks: HudCallbacks): Hud {
+/** The tuning numbers the HUD needs: maximum Health, and Power-up durations for the timer bars. */
+export type HudTuning = Pick<Tuning, "startingHealth" | "magnetDuration" | "boostDuration">;
+
+export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: HudCallbacks): Hud {
+  const maxHealth = tuning.startingHealth;
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
@@ -59,6 +70,7 @@ export function createHud(container: HTMLElement, maxHealth: number, callbacks: 
   root.className = "hud";
   root.innerHTML = `
     <div class="hud-health" aria-label="Health"></div>
+    <div class="hud-powerups" aria-label="Active Power-ups"></div>
     <div class="hud-progress" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100">
       <div class="hud-progress-fill"></div>
     </div>
@@ -87,6 +99,7 @@ export function createHud(container: HTMLElement, maxHealth: number, callbacks: 
   container.appendChild(root);
 
   const health = root.querySelector<HTMLElement>(".hud-health")!;
+  const powerUps = root.querySelector<HTMLElement>(".hud-powerups")!;
   const progress = root.querySelector<HTMLElement>(".hud-progress")!;
   const progressFill = root.querySelector<HTMLElement>(".hud-progress-fill")!;
   const coins = root.querySelector<HTMLElement>(".hud-coins")!;
@@ -110,6 +123,7 @@ export function createHud(container: HTMLElement, maxHealth: number, callbacks: 
   let shownHealth = -1;
   let shownProgress = -1;
   let shownCoins = "";
+  let shownPowerUps = "";
   let shownFailed = false;
   let touchControls = false;
   let shownRunning = true;
@@ -144,6 +158,11 @@ export function createHud(container: HTMLElement, maxHealth: number, callbacks: 
         progressFill.style.width = `${percent}%`;
         progress.setAttribute("aria-valuenow", String(percent));
       }
+      const powerUpHtml = activePowerUps(state, tuning);
+      if (powerUpHtml !== shownPowerUps) {
+        shownPowerUps = powerUpHtml;
+        powerUps.innerHTML = powerUpHtml;
+      }
       const coinText = `${state.coinsCollected} / ${coinsTotal}`;
       if (coinText !== shownCoins) {
         shownCoins = coinText;
@@ -175,6 +194,26 @@ export function createHud(container: HTMLElement, maxHealth: number, callbacks: 
       updatePauseButton();
     },
   };
+}
+
+/** One row per active Power-up: a Shield waiting for a Hit, and Magnet and Boost with the seconds left and a bar. */
+function activePowerUps(state: Readonly<RunState>, tuning: HudTuning): string {
+  const rows: string[] = [];
+  if (state.shielded) rows.push(powerUpRow("Shield", POWER_UP_COLOURS.shield, ""));
+  if (state.magnetFor > 0) rows.push(timedRow("Magnet", POWER_UP_COLOURS.magnet, state.magnetFor, tuning.magnetDuration));
+  if (state.boostFor > 0) rows.push(timedRow("Boost", POWER_UP_COLOURS.boost, state.boostFor, tuning.boostDuration));
+  return rows.join("");
+}
+
+function timedRow(name: string, colour: string, left: number, duration: number): string {
+  // Whole percent steps, so the HUD only redraws when the bar visibly changes.
+  const percent = Math.round(Math.min(1, left / duration) * 100);
+  const bar = `<div class="hud-powerup-bar"><div class="hud-powerup-fill" style="width: ${percent}%"></div></div>`;
+  return powerUpRow(name, colour, `${bar}<span>${Math.ceil(left)}s</span>`);
+}
+
+function powerUpRow(name: string, colour: string, extra: string): string {
+  return `<div class="hud-powerup" style="--colour: ${colour}"><span class="hud-powerup-name">${name}</span>${extra}</div>`;
 }
 
 /** `total` copies of `glyph`, the first `filled` plain and the rest dimmed with the `dimClass` class. */
