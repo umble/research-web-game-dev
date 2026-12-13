@@ -29,7 +29,7 @@ let keyboard: KeyboardState = noKeys;
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape" && !e.repeat) {
     e.preventDefault();
-    go({ type: "togglePause" });
+    changeScreen({ type: "togglePause" });
     return;
   }
   // Stop the page scrolling while running; on the other screens, let Space/Enter press the focused button.
@@ -87,13 +87,11 @@ function progressStore(): ProgressStore {
 
 /** Start a fresh Run of a Level, building its scene if it isn't the one showing, with the camera snapped into place. */
 function startLevel(id: string): void {
+  run = startRun(levelById(id), { tuning });
   if (id !== levelId) {
     world.dispose();
     levelId = id;
-    run = startRun(levelById(id), { tuning });
     world = createWorldView(run, tuning);
-  } else {
-    run = startRun(levelById(id), { tuning });
   }
   world.update(run, 0);
   cameraRig.snap(world.cameraTarget);
@@ -101,7 +99,7 @@ function startLevel(id: string): void {
 }
 
 /** Move the screen state machine on, and start a Run or show the Level Play will open as the new screen needs. */
-function go(event: ScreenEvent): void {
+function changeScreen(event: ScreenEvent): void {
   const previous = screen;
   screen = transition(screen, event);
   if (screen === previous) return;
@@ -124,7 +122,7 @@ function toScreenEvent(action: HudAction): ScreenEvent {
   }
 }
 
-const hud = createHud(container, tuning, { action: (action) => go(toScreenEvent(action)) });
+const hud = createHud(container, tuning, { action: (action) => changeScreen(toScreenEvent(action)) });
 if (window.matchMedia("(pointer: coarse)").matches) hud.showTouchControls();
 startLevel(levelId);
 hud.showScreen(screen);
@@ -142,10 +140,10 @@ renderer.setAnimationLoop((now) => {
   if (playing) {
     run.step(dt, mergeKeyboardAndTouch(fromKeys.input, fromTouch.input));
     for (const event of run.events) {
-      if (event.type === "failed") go({ type: "runFailed" });
+      if (event.type === "failed") changeScreen({ type: "runFailed" });
       if (event.type === "finished") {
         progression.recordRun(levelId, event.result);
-        go({ type: "runFinished", result: event.result, next: progression.nextLevel(levelId) });
+        changeScreen({ type: "runFinished", result: event.result, next: progression.nextLevel(levelId) });
       }
     }
   }

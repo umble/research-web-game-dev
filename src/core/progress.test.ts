@@ -40,6 +40,12 @@ describe("Progression", () => {
     expect(order.map((id) => progression.isUnlocked(id))).toEqual([true, true, false]);
   });
 
+  it("unlocks the next Level even for a finish with no Stars", () => {
+    const progression = createProgression(order, memoryProgressStore());
+    progression.recordRun("one", finished(0));
+    expect(progression.isUnlocked("two")).toBe(true);
+  });
+
   it("keeps the best Stars per Level, so a worse result never overwrites a better one", () => {
     const progression = createProgression(order, memoryProgressStore());
     progression.recordRun("one", finished(3));
@@ -134,6 +140,7 @@ describe("browser-storage ProgressStore", () => {
     ["an unknown version", JSON.stringify({ version: 999, bestStars: { one: 3 } })],
     ["the wrong shape", JSON.stringify({ version: SAVE_VERSION, bestStars: "lots" })],
     ["a non-number Star count", JSON.stringify({ version: SAVE_VERSION, bestStars: { one: "3" } })],
+    ["a negative Star count", JSON.stringify({ version: SAVE_VERSION, bestStars: { one: -1 } })],
   ])("treats %s as no save data", (_, raw) => {
     const storage = fakeStorage();
     const store = browserProgressStore(storage);

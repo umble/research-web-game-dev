@@ -3,7 +3,7 @@ import type { RunResult } from "./run";
 /** The version of the save data format. Bump it when the shape changes, and teach `load` to read the old one. */
 export const SAVE_VERSION = 1;
 
-/** What is saved between sessions: the best Stars earned on each cleared Level, by Level id. */
+/** What is saved between sessions: the best Stars earned on each cleared Level, by Level id. A Level is cleared once it has an entry. */
 export interface SaveData {
   version: typeof SAVE_VERSION;
   bestStars: Record<string, number>;
@@ -13,7 +13,9 @@ export interface SaveData {
 export interface ProgressStore {
   /** The saved data, or undefined when there is none (or it can't be read). */
   load(): SaveData | undefined;
+  /** Replace the saved data with `data`. */
   save(data: SaveData): void;
+  /** Forget the saved data. */
   clear(): void;
 }
 
@@ -73,7 +75,7 @@ function parseSaveData(value: unknown): SaveData | undefined {
   const { version, bestStars } = value as Record<string, unknown>;
   if (version !== SAVE_VERSION || typeof bestStars !== "object" || bestStars === null) return undefined;
   const entries = Object.entries(bestStars);
-  if (!entries.every(([, stars]) => typeof stars === "number" && Number.isFinite(stars))) return undefined;
+  if (!entries.every(([, stars]) => Number.isInteger(stars) && (stars as number) >= 0)) return undefined;
   return { version, bestStars: Object.fromEntries(entries) as Record<string, number> };
 }
 
@@ -104,7 +106,8 @@ export function createProgression(levelOrder: readonly string[], store: Progress
   if (levelOrder.length === 0) throw new Error("Progression needs at least one Level");
   let bestStars: Record<string, number> = store.load()?.bestStars ?? {};
 
-  const cleared = (levelId: string) => (bestStars[levelId] ?? 0) > 0;
+  const cleared = (levelId: string) => Object.hasOwn(bestStars, levelId);
+  const starsOn = (levelId: string) => bestStars[levelId] ?? 0;
   const isUnlocked = (levelId: string) => {
     const index = levelOrder.indexOf(levelId);
     return index === 0 || (index > 0 && cleared(levelOrder[index - 1]!));
@@ -112,11 +115,12 @@ export function createProgression(levelOrder: readonly string[], store: Progress
 
   return {
     recordRun(levelId, result) {
-      if (result.stars <= (bestStars[levelId] ?? 0)) return;
+      // Finishing clears the Level even with 0 Stars, so the first finish is always saved.
+      if (cleared(levelId) && result.stars <= starsOn(levelId)) return;
       bestStars = { ...bestStars, [levelId]: result.stars };
       store.save({ version: SAVE_VERSION, bestStars });
     },
-    bestStars: (levelId) => bestStars[levelId] ?? 0,
+    bestStars: starsOn,
     isUnlocked,
     playLevel: () => [...levelOrder].reverse().find(isUnlocked)!,
     nextLevel(levelId) {

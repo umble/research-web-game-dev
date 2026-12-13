@@ -17,7 +17,9 @@ export interface Hud {
 /** A button the player pressed on one of the HUD's screens. */
 export type HudAction = "play" | "settings" | "back" | "pause" | "resume" | "quit" | "retry" | "next";
 
+/** What the HUD tells the game. */
 export interface HudCallbacks {
+  /** The player pressed a button on one of the screens. */
   action(action: HudAction): void;
 }
 
@@ -91,7 +93,7 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
       <h1>Run failed</h1>
       ${afterRunButtons(false)}
     </div>
-    <div class="hud-screen hud-finished" role="dialog" aria-label="Level cleared">
+    <div class="hud-screen hud-results" role="dialog" aria-label="Level cleared">
       <h1>Level cleared</h1>
       <div class="hud-stars" aria-label="Stars"></div>
       <p class="hud-result-coins"></p>
@@ -118,14 +120,14 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
   const progressFill = root.querySelector<HTMLElement>(".hud-progress-fill")!;
   const coins = root.querySelector<HTMLElement>(".hud-coins")!;
   const failed = root.querySelector<HTMLElement>(".hud-failed")!;
-  const finished = root.querySelector<HTMLElement>(".hud-finished")!;
+  const results = root.querySelector<HTMLElement>(".hud-results")!;
   const menu = root.querySelector<HTMLElement>(".hud-menu")!;
   const settings = root.querySelector<HTMLElement>(".hud-settings")!;
   const paused = root.querySelector<HTMLElement>(".hud-paused")!;
   const pauseButton = root.querySelector<HTMLButtonElement>(".hud-pause")!;
-  const stars = finished.querySelector<HTMLElement>(".hud-stars")!;
-  const resultCoins = finished.querySelector<HTMLElement>(".hud-result-coins")!;
-  const nextButton = finished.querySelector<HTMLButtonElement>('[data-action="next"]')!;
+  const stars = results.querySelector<HTMLElement>(".hud-stars")!;
+  const resultCoins = results.querySelector<HTMLElement>(".hud-result-coins")!;
+  const nextButton = results.querySelector<HTMLButtonElement>('[data-action="next"]')!;
 
   for (const button of root.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
     button.addEventListener("click", () => callbacks.action(button.dataset.action as HudAction));
@@ -138,7 +140,7 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
   let shownPowerUps = "";
   let touchControls = false;
   let playing = false;
-  const screens = { menu, settings, paused, failed, results: finished, playing: null } as const;
+  const screens = { menu, settings, paused, failed, results, playing: null } as const;
 
   function updatePauseButton(): void {
     pauseButton.style.display = touchControls && playing ? "block" : "none";
@@ -146,7 +148,7 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
 
   /** Show one of the full screens, or none, and focus its first visible button. */
   function show(element: HTMLElement | null): void {
-    for (const s of [failed, finished, menu, settings, paused]) s.style.display = s === element ? "flex" : "none";
+    for (const s of [failed, results, menu, settings, paused]) s.style.display = s === element ? "flex" : "none";
     element?.querySelector<HTMLButtonElement>("button:not([hidden])")?.focus();
   }
 

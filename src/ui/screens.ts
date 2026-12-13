@@ -10,8 +10,6 @@ export type Screen =
   /** A finished Run; `next` is the next Level when it is unlocked. */
   | { name: "results"; levelId: string; result: RunResult; next?: string };
 
-export type ScreenName = Screen["name"];
-
 /** Something the player did, or something that happened in the Run. */
 export type ScreenEvent =
   | { type: "play"; levelId: string }
@@ -19,6 +17,7 @@ export type ScreenEvent =
   | { type: "back" }
   /** Esc: pause a running Run, or resume a paused one. */
   | { type: "togglePause" }
+  /** The on-screen pause button: only ever pauses. */
   | { type: "pause" }
   | { type: "resume" }
   | { type: "quit" }
@@ -27,6 +26,7 @@ export type ScreenEvent =
   | { type: "runFailed" }
   | { type: "runFinished"; result: RunResult; next?: string };
 
+/** The screen the game opens on: the main menu. */
 export const initialScreen: Screen = { name: "menu" };
 
 /** The screen after `event`. Events that don't apply to the current screen leave it as it is (the same object). */
@@ -41,12 +41,7 @@ export function transition(screen: Screen, event: ScreenEvent): Screen {
     case "playing":
       if (event.type === "togglePause" || event.type === "pause") return { name: "paused", levelId: screen.levelId };
       if (event.type === "runFailed") return { name: "failed", levelId: screen.levelId };
-      if (event.type === "runFinished") {
-        const { result, next } = event;
-        return next === undefined
-          ? { name: "results", levelId: screen.levelId, result }
-          : { name: "results", levelId: screen.levelId, result, next };
-      }
+      if (event.type === "runFinished") return { name: "results", levelId: screen.levelId, result: event.result, next: event.next };
       return screen;
     case "paused":
       if (event.type === "togglePause" || event.type === "resume") return { name: "playing", levelId: screen.levelId };
