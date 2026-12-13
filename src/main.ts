@@ -1,13 +1,15 @@
 import * as THREE from "three";
-import { startRun } from "./core/run";
+import { browserProgressStore, createProgression, memoryProgressStore, type ProgressStore } from "./core/progress";
+import { startRun, type Run } from "./core/run";
 import { defaultTuning } from "./core/tuning";
 import { mergeKeyboardAndTouch } from "./input/input";
 import { isGameKey, noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./input/keyboard";
 import { noTouch, takeTouchInput, touchEnd, touchMove, touchStart, type TouchPoint, type TouchState } from "./input/touch";
-import { devLevel } from "./levels/devLevel";
+import { levelById, levelOrder } from "./levels/levels";
 import { createChaseCamera } from "./render/cameraRig";
-import { createHud } from "./render/hud";
-import { createWorldView } from "./render/worldView";
+import { createHud, type HudAction } from "./render/hud";
+import { createWorldView, type WorldView } from "./render/worldView";
+import { initialScreen, transition, type Screen, type ScreenEvent } from "./ui/screens";
 
 const container = document.getElementById("app")!;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -15,16 +17,23 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
 
-const level = devLevel;
 const tuning = defaultTuning;
-let run = startRun(level, { tuning });
-const world = createWorldView(run, tuning);
+const progression = createProgression(levelOrder, progressStore());
+let screen: Screen = initialScreen;
+let levelId = progression.playLevel();
+let run: Run = startRun(levelById(levelId), { tuning });
+let world: WorldView = createWorldView(run, tuning);
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
 let keyboard: KeyboardState = noKeys;
 window.addEventListener("keydown", (e) => {
-  // Stop the page scrolling while running; on the paused screen and the screens after a Run, let Space/Enter press the focused button.
-  if (run.state.status === "running" && !paused && isGameKey(e.code)) e.preventDefault();
+  if (e.code === "Escape" && !e.repeat) {
+    e.preventDefault();
+    changeScreen({ type: "togglePause" });
+    return;
+  }
+  // Stop the page scrolling while running; on the other screens, let Space/Enter press the focused button.
+  if (screen.name === "playing" && isGameKey(e.code)) e.preventDefault();
   keyboard = pressKey(keyboard, e.code);
 });
 window.addEventListener("keyup", (e) => {
@@ -67,30 +76,56 @@ window.addEventListener("resize", () => {
   cameraRig.camera.updateProjectionMatrix();
 });
 
-/** Show the current Run from its start, with the camera snapped into place. */
-function showRunStart(): void {
-  world.update(run.state, run.coins, 0);
+/** Progress kept in browser storage; in memory only when the browser blocks storage (reading `localStorage` can throw). */
+function progressStore(): ProgressStore {
+  try {
+    return browserProgressStore(window.localStorage);
+  } catch {
+    return memoryProgressStore();
+  }
+}
+
+/** Start a fresh Run of a Level, building its scene if it isn't the one showing, with the camera snapped into place. */
+function startLevel(id: string): void {
+  run = startRun(levelById(id), { tuning });
+  if (id !== levelId) {
+    world.dispose();
+    levelId = id;
+    world = createWorldView(run, tuning);
+  }
+  world.update(run, 0);
   cameraRig.snap(world.cameraTarget);
-  hud.reset();
   hud.update(run.state, run.coins.length);
 }
 
-function restart(): void {
-  run = startRun(level, { tuning });
+/** Move the screen state machine on, and start a Run or show the Level Play will open as the new screen needs. */
+function changeScreen(event: ScreenEvent): void {
+  const previous = screen;
+  screen = transition(screen, event);
+  if (screen === previous) return;
   clearInput();
-  showRunStart();
+  if (screen.name === "playing" && previous.name !== "paused") startLevel(screen.levelId);
+  // Behind the menu, show the start of the Level that Play opens.
+  if (screen.name === "menu") startLevel(progression.playLevel());
+  hud.showScreen(screen);
 }
 
-let paused = false;
-const hud = createHud(container, tuning.startingHealth, {
-  retry: restart,
-  pauseChanged(pause) {
-    paused = pause;
-    clearInput();
-  },
-});
+/** A HUD button press, as a screen event. Play opens the highest unlocked Level. */
+function toScreenEvent(action: HudAction): ScreenEvent {
+  switch (action) {
+    case "play":
+      return { type: "play", levelId: progression.playLevel() };
+    case "settings":
+      return { type: "openSettings" };
+    default:
+      return { type: action };
+  }
+}
+
+const hud = createHud(container, tuning, { action: (action) => changeScreen(toScreenEvent(action)) });
 if (window.matchMedia("(pointer: coarse)").matches) hud.showTouchControls();
-showRunStart();
+startLevel(levelId);
+hud.showScreen(screen);
 
 const MAX_FRAME_DT = 0.1;
 let last = performance.now();
@@ -101,9 +136,18 @@ renderer.setAnimationLoop((now) => {
   keyboard = fromKeys.keyboard;
   const fromTouch = takeTouchInput(touch);
   touch = fromTouch.touch;
-  if (!paused) run.step(dt, mergeKeyboardAndTouch(fromKeys.input, fromTouch.input));
-  for (const event of run.events) if (event.type === "finished") hud.showResult(event.result);
-  world.update(run.state, run.coins, paused ? 0 : dt);
+  const playing = screen.name === "playing";
+  if (playing) {
+    run.step(dt, mergeKeyboardAndTouch(fromKeys.input, fromTouch.input));
+    for (const event of run.events) {
+      if (event.type === "failed") changeScreen({ type: "runFailed" });
+      if (event.type === "finished") {
+        progression.recordRun(levelId, event.result);
+        changeScreen({ type: "runFinished", result: event.result, next: progression.nextLevel(levelId) });
+      }
+    }
+  }
+  world.update(run, playing ? dt : 0);
   cameraRig.update(world.cameraTarget, dt);
   hud.update(run.state, run.coins.length);
   renderer.render(world.scene, cameraRig.camera);

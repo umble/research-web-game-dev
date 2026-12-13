@@ -44,7 +44,7 @@ A hole in the Track the Runner must jump across; failing to clear it is a Fall.
 _Avoid_: Pit, hole
 
 **Obstacle Pattern**:
-A hand-designed group of Obstacles, always possible to get through, placed along a Track as a unit. Levels are built by placing Obstacle Patterns chosen for that Level's difficulty.
+A hand-designed group of Obstacles, always possible to get through, placed along a Track as a unit. Coins and Power-ups are placed inside Obstacle Patterns too. Levels are built by placing Obstacle Patterns chosen for that Level's difficulty.
 _Avoid_: Chunk, segment, section
 
 ### Runner

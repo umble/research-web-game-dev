@@ -1,46 +1,10 @@
-import type { CoinSpec, Level, ObstaclePattern } from "../core/level";
+import type { Level, ObstaclePattern, PowerUpSpec } from "../core/level";
+import { blockLeft, blockRight, gap, jumpOne, jumpThenSlide, slideOne, weave } from "./patterns";
 
-/** `count` Coins in a line along the Track, 3 m apart, starting at `at`. */
-function coinRow(at: number, count: number, offset: number, height?: number): CoinSpec[] {
-  return Array.from({ length: count }, (_, i) => ({ at: at + i * 3, offset, height }));
+/** A copy of `pattern` with a Power-up placed in it, ahead of its Obstacles. */
+function withPowerUp(pattern: ObstaclePattern, powerUp: PowerUpSpec): ObstaclePattern {
+  return { ...pattern, id: `${pattern.id}+${powerUp.kind}`, powerUps: [...(pattern.powerUps ?? []), powerUp] };
 }
-
-const jumpOne: ObstaclePattern = {
-  id: "jump-one",
-  obstacles: [{ kind: "barrier", at: 0 }],
-  coins: coinRow(-3, 3, 0, 2.2), // above the Barrier: Jump for them
-};
-const slideOne: ObstaclePattern = {
-  id: "slide-one",
-  obstacles: [{ kind: "overhead", at: 0 }],
-  coins: coinRow(-3, 3, 0, 0.4), // under the Overhead: Slide for them
-};
-const blockLeft: ObstaclePattern = {
-  id: "block-left",
-  obstacles: [{ kind: "block", at: 0, offset: -1.5, width: 3 }],
-  coins: coinRow(-6, 4, 1.5),
-};
-const blockRight: ObstaclePattern = {
-  id: "block-right",
-  obstacles: [{ kind: "block", at: 0, offset: 1.5, width: 3 }],
-  coins: coinRow(-6, 4, -1.5),
-};
-const weave: ObstaclePattern = {
-  id: "weave",
-  obstacles: [
-    { kind: "block", at: 0, offset: -1.5, width: 3 },
-    { kind: "block", at: 18, offset: 1.5, width: 3 },
-  ],
-  coins: [...coinRow(-3, 3, 1.5), ...coinRow(15, 3, -1.5)],
-};
-const gap: ObstaclePattern = { id: "gap", obstacles: [{ kind: "gap", at: 0, length: 3 }] };
-const jumpThenSlide: ObstaclePattern = {
-  id: "jump-then-slide",
-  obstacles: [
-    { kind: "barrier", at: 0 },
-    { kind: "overhead", at: 16 },
-  ],
-};
 
 /** A winding, hilly Level used while the real Levels are built. */
 export const devLevel: Level = {
@@ -76,23 +40,23 @@ export const devLevel: Level = {
   patterns: [
     { at: 60, pattern: blockLeft },
     { at: 110, pattern: jumpOne },
-    { at: 160, pattern: blockRight },
+    { at: 160, pattern: withPowerUp(blockRight, { kind: "magnet", at: -12, offset: 0 }) },
     { at: 210, pattern: slideOne },
-    { at: 270, pattern: weave },
+    { at: 270, pattern: withPowerUp(weave, { kind: "shield", at: -8, offset: 1.5 }) },
     { at: 340, pattern: jumpThenSlide },
     { at: 385, pattern: gap },
     { at: 410, pattern: blockLeft },
     { at: 450, pattern: jumpOne },
-    { at: 500, pattern: weave },
+    { at: 500, pattern: withPowerUp(weave, { kind: "boost", at: -10, offset: 0 }) },
     { at: 570, pattern: slideOne },
     { at: 620, pattern: jumpThenSlide },
     { at: 655, pattern: gap },
-    { at: 700, pattern: blockRight },
+    { at: 700, pattern: withPowerUp(blockRight, { kind: "heal", at: -8, offset: -1.5 }) },
     { at: 740, pattern: weave },
     { at: 810, pattern: jumpOne },
     { at: 850, pattern: slideOne },
     { at: 880, pattern: gap },
-    { at: 900, pattern: jumpThenSlide },
+    { at: 900, pattern: withPowerUp(jumpThenSlide, { kind: "shield", at: -8, offset: 0 }) },
     { at: 970, pattern: weave },
   ],
 };
