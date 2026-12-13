@@ -66,6 +66,8 @@ export interface WorldView {
   update(frame: WorldFrame, dt: number): void;
   /** Where the camera should follow. */
   readonly cameraTarget: CameraTarget;
+  /** Free the GPU resources of the scene, when switching to another Level. The view can't be used after this. */
+  dispose(): void;
 }
 
 export function createWorldView({ track, obstacles, coins, powerUps, finishLine }: WorldLayout, tuning: Tuning): WorldView {
@@ -156,6 +158,13 @@ export function createWorldView({ track, obstacles, coins, powerUps, finishLine 
   return {
     scene,
     cameraTarget,
+    dispose() {
+      scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        for (const material of [object.material].flat()) material.dispose();
+      });
+    },
     update({ state, coins: runCoins, obstacles: runObstacles, powerUps: runPowerUps }, dt) {
       coinAngle += COIN_SPIN * dt;
       coinMeshes.forEach((mesh, index) => {

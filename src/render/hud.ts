@@ -1,5 +1,6 @@
-import type { RunResult, RunState } from "../core/run";
+import type { RunState } from "../core/run";
 import type { Tuning } from "../core/tuning";
+import type { Screen } from "../ui/screens";
 import { appVersion } from "../version";
 import { POWER_UP_COLOURS } from "./powerUpColours";
 
@@ -7,19 +8,17 @@ import { POWER_UP_COLOURS } from "./powerUpColours";
 export interface Hud {
   /** Show the latest Run state; `coinsTotal` is how many Coins the Level has. */
   update(state: Readonly<RunState>, coinsTotal: number): void;
-  /** Show the results screen for a finished Run. */
-  showResult(result: RunResult): void;
-  /** Hide every screen, ready for a new Run. */
-  reset(): void;
+  /** Show the full screen for `screen` (the menu, Settings, pause, failed or results), or none while playing. */
+  showScreen(screen: Screen): void;
   /** Show the on-screen pause button, for players without a keyboard. */
   showTouchControls(): void;
 }
 
+/** A button the player pressed on one of the HUD's screens. */
+export type HudAction = "play" | "settings" | "back" | "pause" | "resume" | "quit" | "retry" | "next";
+
 export interface HudCallbacks {
-  /** Start the Level again: from Retry, and from Play on the placeholder menu screen. */
-  retry(): void;
-  /** The player paused or resumed the Run. */
-  pauseChanged(paused: boolean): void;
+  action(action: HudAction): void;
 }
 
 const css = `
@@ -43,7 +42,10 @@ const css = `
 .hud-screen p { margin: 0; font-size: 22px; }
 .hud-stars { font-size: 56px; letter-spacing: 8px; color: #ffc61a; }
 .hud-stars .missed { color: #fff4; }
-.hud-buttons { display: flex; gap: 16px; }
+.hud-buttons { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.hud-menu { background: #000c; }
+.hud-menu h1 { font-size: 64px; letter-spacing: 2px; }
+.hud-menu .hud-buttons { flex-direction: column; min-width: 220px; }
 .hud-screen button { font-size: 22px; padding: 10px 32px; border: 0; border-radius: 8px; background: #ff7a1a; color: #fff; cursor: pointer; }
 .hud-screen button.secondary { background: #fff2; }
 .hud-version { position: absolute; right: 16px; bottom: 12px; font-size: 14px; opacity: 0.6; }
@@ -51,10 +53,12 @@ const css = `
   background: #0006; color: #fff; font-size: 20px; pointer-events: auto; cursor: pointer; }
 `;
 
-const buttons = `
+/** Buttons for the screens after a Run. `next` adds Next, shown only when the next Level is unlocked. */
+const afterRunButtons = (next: boolean) => `
   <div class="hud-buttons">
+    ${next ? `<button type="button" data-action="next" hidden>Next</button>` : ""}
     <button type="button" data-action="retry">Retry</button>
-    <button type="button" class="secondary" data-action="menu">Menu</button>
+    <button type="button" class="secondary" data-action="quit">Menu</button>
   </div>`;
 
 /** The tuning numbers the HUD needs: maximum Health, and Power-up durations for the timer bars. */
@@ -78,23 +82,33 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
     <button type="button" class="hud-pause" aria-label="Pause">❚❚</button>
     <div class="hud-screen hud-paused" role="dialog" aria-label="Paused">
       <h1>Paused</h1>
-      <div class="hud-buttons"><button type="button" data-action="resume">Resume</button></div>
+      <div class="hud-buttons">
+        <button type="button" data-action="resume">Resume</button>
+        <button type="button" class="secondary" data-action="quit">Quit to menu</button>
+      </div>
     </div>
     <div class="hud-screen hud-failed" role="dialog" aria-label="Run failed">
       <h1>Run failed</h1>
-      ${buttons}
+      ${afterRunButtons(false)}
     </div>
     <div class="hud-screen hud-finished" role="dialog" aria-label="Level cleared">
       <h1>Level cleared</h1>
       <div class="hud-stars" aria-label="Stars"></div>
       <p class="hud-result-coins"></p>
-      ${buttons}
+      ${afterRunButtons(true)}
     </div>
-    <div class="hud-screen hud-menu" role="dialog" aria-label="Menu">
-      <h1>Menu</h1>
-      <p>The main menu is coming soon.</p>
-      <div class="hud-buttons"><button type="button" data-action="retry">Play</button></div>
+    <div class="hud-screen hud-menu" role="dialog" aria-label="Main menu">
+      <h1>Runner</h1>
+      <div class="hud-buttons">
+        <button type="button" data-action="play">Play</button>
+        <button type="button" class="secondary" data-action="settings">Settings</button>
+      </div>
       <p class="hud-version" aria-label="Version">v${appVersion}</p>
+    </div>
+    <div class="hud-screen hud-settings" role="dialog" aria-label="Settings">
+      <h1>Settings</h1>
+      <p>Sound, graphics and reset progress are coming soon.</p>
+      <div class="hud-buttons"><button type="button" class="secondary" data-action="back">Back</button></div>
     </div>`;
   container.appendChild(root);
 
@@ -106,44 +120,34 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
   const failed = root.querySelector<HTMLElement>(".hud-failed")!;
   const finished = root.querySelector<HTMLElement>(".hud-finished")!;
   const menu = root.querySelector<HTMLElement>(".hud-menu")!;
+  const settings = root.querySelector<HTMLElement>(".hud-settings")!;
   const paused = root.querySelector<HTMLElement>(".hud-paused")!;
   const pauseButton = root.querySelector<HTMLButtonElement>(".hud-pause")!;
   const stars = finished.querySelector<HTMLElement>(".hud-stars")!;
   const resultCoins = finished.querySelector<HTMLElement>(".hud-result-coins")!;
+  const nextButton = finished.querySelector<HTMLButtonElement>('[data-action="next"]')!;
 
   for (const button of root.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
-    button.addEventListener("click", () => {
-      if (button.dataset.action === "menu") showScreen(menu);
-      else if (button.dataset.action === "resume") setPaused(false);
-      else callbacks.retry();
-    });
+    button.addEventListener("click", () => callbacks.action(button.dataset.action as HudAction));
   }
-  pauseButton.addEventListener("click", () => setPaused(true));
+  pauseButton.addEventListener("click", () => callbacks.action("pause"));
 
   let shownHealth = -1;
   let shownProgress = -1;
   let shownCoins = "";
   let shownPowerUps = "";
-  let shownFailed = false;
   let touchControls = false;
-  let shownRunning = true;
-  let isPaused = false;
-
-  function setPaused(pause: boolean): void {
-    isPaused = pause;
-    showScreen(pause ? paused : null);
-    updatePauseButton();
-    callbacks.pauseChanged(pause);
-  }
+  let playing = false;
+  const screens = { menu, settings, paused, failed, results: finished, playing: null } as const;
 
   function updatePauseButton(): void {
-    pauseButton.style.display = touchControls && shownRunning && !isPaused ? "block" : "none";
+    pauseButton.style.display = touchControls && playing ? "block" : "none";
   }
 
-  /** Show one of the full screens, or none, and focus its first button. */
-  function showScreen(screen: HTMLElement | null): void {
-    for (const s of [failed, finished, menu, paused]) s.style.display = s === screen ? "flex" : "none";
-    screen?.querySelector("button")?.focus();
+  /** Show one of the full screens, or none, and focus its first visible button. */
+  function show(element: HTMLElement | null): void {
+    for (const s of [failed, finished, menu, settings, paused]) s.style.display = s === element ? "flex" : "none";
+    element?.querySelector<HTMLButtonElement>("button:not([hidden])")?.focus();
   }
 
   return {
@@ -168,26 +172,18 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
         shownCoins = coinText;
         coins.textContent = coinText;
       }
-      if ((state.status === "running") !== shownRunning) {
-        shownRunning = state.status === "running";
-        updatePauseButton();
-      }
-      const isFailed = state.status === "failed";
-      if (isFailed !== shownFailed) {
-        shownFailed = isFailed;
-        if (isFailed) showScreen(failed);
-      }
     },
-    showResult(result) {
-      stars.innerHTML = pips("★", result.stars, 3, "missed");
-      stars.setAttribute("aria-label", `${result.stars} of 3 Stars`);
-      resultCoins.textContent = `Coins: ${result.coinsCollected} / ${result.coinsTotal}`;
-      showScreen(finished);
-    },
-    reset() {
-      shownFailed = false;
-      if (isPaused) setPaused(false);
-      showScreen(null);
+    showScreen(screen) {
+      if (screen.name === "results") {
+        const { result } = screen;
+        stars.innerHTML = pips("★", result.stars, 3, "missed");
+        stars.setAttribute("aria-label", `${result.stars} of 3 Stars`);
+        resultCoins.textContent = `Coins: ${result.coinsCollected} / ${result.coinsTotal}`;
+        nextButton.hidden = screen.next === undefined;
+      }
+      playing = screen.name === "playing";
+      updatePauseButton();
+      show(screens[screen.name]);
     },
     showTouchControls() {
       touchControls = true;
