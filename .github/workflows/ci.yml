@@ -1,4 +1,4 @@
-# Type check, test (including the Obstacle Pattern pass-through checker) and build.
+# Type check, test (including the check that every Obstacle Pattern and Level can be passed) and build.
 # Runs on every pull request and on pushes to main and development; other workflows,
 # such as the deploy, run the same checks by calling this one.
 name: CI
@@ -11,10 +11,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -37,5 +33,6 @@ jobs:
       - name: Test
         run: npm test
 
+      # vite build directly: npm run build would run the type check again.
       - name: Build
-        run: npm run build
+        run: npx vite build
