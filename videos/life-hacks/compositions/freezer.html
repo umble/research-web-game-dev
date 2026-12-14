@@ -1,0 +1,112 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ead6;
+    }
+    #freezer-world,
+    #freezer-svg {
+      position: absolute;
+      inset: 0;
+    }
+    #freezer-svg text {
+      font-family: "Archivo Black", sans-serif;
+    }
+  </style>
+  <div id="root" data-composition-id="freezer" data-width="1080" data-height="1920">
+    <div id="freezer-world">
+      <svg id="freezer-svg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const DUR = 7;
+      const tl = gsap.timeline({ paused: true });
+      const svg = document.getElementById("freezer-svg");
+      const K = Rig.make("freezer-", svg, tl, DUR), C = K.C;
+      const stage = K.G({}, svg);
+      const world = document.getElementById("freezer-world");
+      /* Hack 3, 7 s: a can wrapped in a wet paper towel chills fast in the freezer. Slides out to the desk. */
+      const cam = K.camera(stage, world, 470, 980, 1.2);
+      K.kitchen(stage, { windowX: 640, clockX: 560, plantX: -300, lampX: 1250 });
+      K.counter(stage, 1320);
+
+      // fridge: freezer interior, freezer door on a hinge, lower door
+      const fr = K.G({ transform: "translate(40,250)" }, stage);
+      K.R(-10, 0, 450, 1700, K.sh(C.white, 0.9), 26, fr);
+      K.R(10, 20, 410, 420, C.navy, 12, fr);
+      K.R(30, 390, 370, 14, C.metal, 6, fr);
+      for (let i = 0; i < 4; i++) K.R(50 + i * 90, 340, 60, 46, C.glass, 8, fr);
+      const doorEl = K.G({}, fr), door = K.J(doorEl, 0, 0);
+      K.R(0, 0, 430, 440, C.white, 20, doorEl);
+      K.R(370, 160, 22, 140, C.metal, 11, doorEl);
+      K.R(0, 470, 430, 1230, C.white, 20, fr);
+      K.R(370, 520, 22, 220, C.metal, 11, fr);
+      // freezer fog
+      const fog = [];
+      for (let i = 0; i < 5; i++) {
+        K.particle(stage, 120 + i * 70, 640, (g) => {
+          const s = K.CI(0, 0, 30, C.steam, g, { opacity: 0 });
+          fog.push(s);
+        });
+      }
+
+      // kitchen timer
+      const tm = K.G({ transform: "translate(600,1320)" }, stage);
+      K.shadow(0, 2, 70, tm);
+      K.CI(0, -84, 68, C.gold, tm);
+      K.CI(0, -84, 52, C.cream, tm);
+      for (let i = 0; i < 12; i++) K.R(-2, -132, 4, 10, C.ink, 2, K.G({ transform: `translate(0,-84) rotate(${i * 30}) translate(0,84)` }, tm));
+      const handEl = K.G({}, tm), hand = K.J(handEl, 0, -84);
+      K.R(-3, -44, 6, 46, C.coral, 3, handEl);
+      K.CI(0, -84, 6, C.ink, tm);
+      K.R(-90, -30, 180, 36, C.navy, 10, tm);
+      K.TX(0, -2, "~15 min", 28, C.cream, tm);
+
+      const can = K.canProp(stage, 800, 1320, 1.2);
+      can.towel.sx = 0; can.towel.apply();
+
+      const nt = K.note(stage, 290, 980, 2, "#3", ["wet towel", "= fast chill"], 0.2, { fill: C.gold, w: 340, size: 42 });
+      K.noteOut(nt, 1.2);
+
+      // 1.35 push to the can; 1.6 the wet towel wraps it; drips fall
+      K.cam(cam, 1.35, 760, 1170, 1.6, 0.6);
+      K.prop(can.towel, 1.6, { sx: 1 }, 0.5, "power2.out");
+      for (let i = 0; i < 3; i++) {
+        K.particle(stage, 750 + i * 40, 1300, (g) => {
+          const d = K.PA("M 0 -10 C 6 0 6 7 0 9 C -6 7 -6 0 0 -10 Z", C.blue, g, { opacity: 0 });
+          K.drift(d, 2.0 + i * 0.2, { y: 50, d: 0.6, peak: 0.9 });
+        });
+      }
+      // 2.4 pull back, freezer opens, can goes in, door shuts
+      K.cam(cam, 2.4, 520, 900, 1.2, 0.7);
+      K.prop(door, 2.4, { sx: -0.12 }, 0.35, "power2.out");
+      fog.forEach((f, i) => K.drift(f, 2.55 + i * 0.12, { y: 120 + i * 20, x: 60, scale: 2, d: 1.4, peak: 0.7 }));
+      tl.to(can.can, { x: -437, duration: 0.6, ease: "power1.inOut", onUpdate: can.can.apply }, 2.8);
+      tl.to(can.can, { y: -567, duration: 0.6, ease: "power2.out", onUpdate: can.can.apply }, 2.8);
+      tl.set(can.inner, { attr: { opacity: 0 } }, 3.45);
+      K.prop(door, 3.45, { sx: 1 }, 0.25, "power2.in");
+      // 3.7 the timer runs (illustrative ~15 min)
+      K.cam(cam, 3.7, 600, 1230, 1.55, 0.5);
+      tl.to(hand, { r: 720, duration: 0.9, ease: "power1.inOut", onUpdate: hand.apply }, 3.85);
+      // 4.8 out it comes, frosted
+      K.cam(cam, 4.8, 500, 1000, 1.22, 0.6);
+      K.prop(door, 4.8, { sx: -0.12 }, 0.3, "power2.out");
+      tl.set(can.inner, { attr: { opacity: 1 } }, 4.95);
+      tl.to(can.can, { x: 0, duration: 0.55, ease: "power1.inOut", onUpdate: can.can.apply }, 5.0);
+      tl.to(can.can, { y: 0, duration: 0.55, ease: "power2.in", onUpdate: can.can.apply }, 5.0);
+      can.frost.forEach((f, i) => K.twinkle(f, 5.5, i, 0.9));
+      K.prop(can.towel, 5.4, { sx: 0 }, 0.3, "power2.in");
+      K.spark(stage, 800, 1060, 5.6, 1.1);
+      K.prop(door, 5.7, { sx: 1 }, 0.25, "power2.in");
+      K.noteIn(nt, 5.85);
+
+      K.slideOut(cam, 6.72);
+
+      tl.set({}, {}, DUR);
+      window.__timelines["freezer"] = tl;
+    })();
+  </script>
+</template>

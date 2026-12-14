@@ -1,0 +1,59 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ead6;
+    }
+    #finale-world,
+    #finale-svg {
+      position: absolute;
+      inset: 0;
+    }
+    #finale-svg text {
+      font-family: "Archivo Black", sans-serif;
+    }
+  </style>
+  <div id="root" data-composition-id="finale" data-width="1080" data-height="1920">
+    <div id="finale-world">
+      <svg id="finale-svg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const DUR = 4;
+      const tl = gsap.timeline({ paused: true });
+      const svg = document.getElementById("finale-svg");
+      const K = Rig.make("finale-", svg, tl, DUR), C = K.C;
+      const stage = K.G({}, svg);
+      const world = document.getElementById("finale-world");
+      /* Finale, 4 s: the special moment. The camera pulls back over one counter with all five props. */
+      const cam = K.camera(stage, world, 560, 1210, 1.6);
+      K.kitchen(stage, { windowX: 660, clockX: 860, plantX: 110 });
+      const ch = K.character(stage, 540, 1620, 1.4, { shirt: C.coral, pants: C.navy, seed: 1 });
+      K.counter(stage, 1320);
+
+      const jar = K.jarProp(stage, 140, 1320, 0.75);
+      const pot = K.potProp(stage, 425, 1320, 0.55);
+      const can = K.canProp(stage, 660, 1320, 0.85);
+      can.towel.sx = 0; can.towel.apply();
+      can.frost.forEach((f, i) => K.twinkle(f, 0, i, 0.9));
+      const clip = K.clipProp(stage, 800, 1290, 0.9);
+      const bread = K.breadProp(stage, 935, 1320, 0.48);
+
+      K.setFace(ch, "happy");
+      K.idle(ch, 0);
+      // wave
+      ch.Larm.r = 160; ch.Larm.apply();
+      tl.to(ch.Lfore, { r: 30, duration: 0.3, ease: "sine.inOut", yoyo: true, repeat: K.reps(0.2, 0.3), onUpdate: ch.Lfore.apply }, 0.2);
+
+      K.cam(cam, 0.2, 540, 980, 1.12, 1.8, "power2.inOut");
+      [[140, 1080], [425, 1110], [660, 1090], [800, 1150], [935, 1150]].forEach(([x, y], i) => K.spark(stage, x, y, 0.8 + i * 0.22, 0.6));
+      K.note(stage, 450, 430, -3, null, ["save this", "for later"], 1.9, { fill: C.gold, w: 420, size: 60 });
+
+      tl.set({}, {}, DUR);
+      window.__timelines["finale"] = tl;
+    })();
+  </script>
+</template>

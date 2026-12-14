@@ -1,0 +1,88 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ead6;
+    }
+    #desk-world,
+    #desk-svg {
+      position: absolute;
+      inset: 0;
+    }
+    #desk-svg text {
+      font-family: "Archivo Black", sans-serif;
+    }
+  </style>
+  <div id="root" data-composition-id="desk" data-width="1080" data-height="1920">
+    <div id="desk-world">
+      <svg id="desk-svg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const DUR = 7;
+      const tl = gsap.timeline({ paused: true });
+      const svg = document.getElementById("desk-svg");
+      const K = Rig.make("desk-", svg, tl, DUR), C = K.C;
+      const stage = K.G({}, svg);
+      const world = document.getElementById("desk-world");
+      /* Hack 4, 7 s: binder clips on the desk edge hold the cables. Slides in and out. */
+      const cam = K.camera(stage, world, 540, 1000, 1.24);
+      K.kitchen(stage, { windowX: 680, clockX: null, plantX: 960, lampX: 200, tiles: false, wallTint: "#E3EEE8" });
+      const ch = K.character(stage, 200, 1540, 1.4, { shirt: C.teal, pants: C.ink, seed: 2, hair: C.rust });
+
+      // desk
+      K.R(-500, 1240, 2080, 36, C.wood, 6, stage);
+      K.R(-500, 1276, 2080, 700, C.wood2, 0, stage);
+      // monitor with scrolling code
+      K.R(540, 1130, 40, 110, C.ink, 4, stage);
+      K.R(470, 1226, 180, 16, C.ink, 6, stage);
+      K.R(350, 850, 420, 290, C.deep, 18, stage);
+      K.R(370, 870, 380, 250, C.navy, 8, stage);
+      for (let i = 0; i < 5; i++) {
+        const b = K.R(400, 900 + i * 42, 120, 16, i % 2 ? C.mint : C.gold, 8, stage);
+        tl.fromTo(b, { attr: { width: 60 + i * 30 } }, { attr: { width: 300 - i * 20 }, duration: 0.8 + i * 0.15, ease: "sine.inOut", yoyo: true, repeat: K.reps(0, 0.8), immediateRender: false }, i * 0.1);
+      }
+      // mug with steam
+      K.R(850, 1150, 90, 92, C.coral, 14, stage);
+      K.LN("M 940 1172 C 980 1172 980 1222 940 1222", C.coral, 12, stage);
+      for (let i = 0; i < 3; i++) {
+        K.particle(stage, 875 + i * 22, 1130, (g) => {
+          const s = K.LN("M 0 0 C -10 -16 10 -32 0 -48", C.steam, 7, g, { opacity: 0 });
+          K.drift(s, i * 0.4, { y: -110, d: 1.5, peak: 0.9 });
+        });
+      }
+      // three cables, hanging off the front edge and slipping
+      const cols = [C.gold, C.coral, C.mint], xs = [400, 520, 640];
+      const hang = (i, y) => `M ${560 + i * 20} 1220 C ${600 + i * 20} 1250 ${xs[i]} 1290 ${xs[i] - 20} ${y}`;
+      const held = (i) => `M ${560 + i * 20} 1220 C ${560 + i * 20} 1236 ${xs[i]} 1206 ${xs[i]} 1236`;
+      const cables = xs.map((x, i) => K.LN(hang(i, 1600), cols[i], 16, stage));
+      const clips = xs.map((x) => K.clipProp(stage, x, 1262, 0.9));
+      clips.forEach((c) => { c.clip.sx = c.clip.sy = 0; c.clip.apply(); });
+
+      K.setFace(ch, "worried");
+      K.idle(ch, 0);
+      cables.forEach((c, i) => tl.fromTo(c, { attr: { d: hang(i, 1600) } }, { attr: { d: hang(i, 1900) }, duration: 0.9, ease: "power2.in", immediateRender: false }, 0.4 + i * 0.12));
+      K.rot(ch.Larm, 0.9, -60, 0.4); // points at the mess
+
+      const nt = K.note(stage, 470, 480, -2, "#4", ["binder clip", "cable hold"], 0.45, { fill: C.mint, w: 400, size: 48 });
+      K.noteOut(nt, 1.5);
+      K.cam(cam, 1.65, 530, 1250, 1.62, 0.7);
+      clips.forEach((c, i) => tl.to(c.clip, { sx: 1, sy: 1, duration: 0.3, ease: "back.out(2.5)", onUpdate: c.clip.apply }, 1.95 + i * 0.18));
+      cables.forEach((c, i) => tl.to(c, { attr: { d: held(i) }, duration: 0.55, ease: "power3.out" }, 2.6 + i * 0.15));
+      K.rot(ch.Larm, 2.6, 0, 0.4);
+      K.spark(stage, 520, 1180, 3.45, 1.1);
+      K.face(ch, "happy", 3.55);
+      K.cam(cam, 3.8, 540, 1000, 1.26, 1.2);
+      K.noteIn(nt, 4.3);
+
+      K.slideIn(cam, 0);
+      K.slideOut(cam, 6.72);
+
+      tl.set({}, {}, DUR);
+      window.__timelines["desk"] = tl;
+    })();
+  </script>
+</template>

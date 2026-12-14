@@ -1,0 +1,79 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ead6;
+    }
+    #stove-world,
+    #stove-svg {
+      position: absolute;
+      inset: 0;
+    }
+    #stove-svg text {
+      font-family: "Archivo Black", sans-serif;
+    }
+  </style>
+  <div id="root" data-composition-id="stove" data-width="1080" data-height="1920">
+    <div id="stove-world">
+      <svg id="stove-svg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const DUR = 7;
+      const tl = gsap.timeline({ paused: true });
+      const svg = document.getElementById("stove-svg");
+      const K = Rig.make("stove-", svg, tl, DUR), C = K.C;
+      const stage = K.G({}, svg);
+      const world = document.getElementById("stove-world");
+      /* Hack 2, 7 s: a wooden spoon across the pot stops the boil-over. */
+      const cam = K.camera(stage, world, 560, 980, 1.26);
+      K.kitchen(stage, { windowX: 640, clockX: 900, plantX: 980, lampX: 260 });
+      const ch = K.character(stage, 230, 1620, 1.4, { shirt: C.coral, pants: C.navy, seed: 1 });
+      K.counter(stage, 1320);
+      const pot = K.potProp(stage, 600, 1320, 1.2);
+      pot.spoon.y = -1500; pot.spoon.r = -35; pot.spoon.apply();
+
+      K.setFace(ch, "worried");
+      K.idle(ch, 0);
+      ch.Larm.r = -150; ch.Larm.apply(); ch.Lfore.r = -110; ch.Lfore.apply(); // hand to cheek
+
+      // steam above the pot
+      for (let i = 0; i < 6; i++) {
+        K.particle(stage, 470 + i * 52, 990, (g) => {
+          const s = K.CI(0, 0, 26 + (i % 3) * 8, C.steam, g, { opacity: 0 });
+          K.drift(s, (i * 0.37) % 1.4, { y: -300, x: (i % 2 ? 30 : -30), scale: 1.6, d: 2.4, peak: 0.85 });
+        });
+      }
+      // 0-2.2 the foam climbs and starts to spill
+      pot.foam.forEach((f, i) => {
+        tl.fromTo(f, { attr: { r: 6, cy: -252 } }, { attr: { r: 30 + (i % 3) * 6, cy: -276 - (i % 2) * 8 }, duration: 2.0, ease: "power1.in", immediateRender: false }, 0.1 + (i % 4) * 0.06);
+      });
+      pot.drips.forEach((d, i) => tl.fromTo(d, { attr: { height: 0 } }, { attr: { height: 110 + i * 20 }, duration: 0.7, ease: "power1.in", immediateRender: false }, 1.6 + i * 0.1));
+      K.face(ch, "wow", 1.7);
+
+      // 2.2 the spoon is laid across the pot (the character's right arm places it)
+      K.rot(ch.Rarm, 2.0, -105, 0.35);
+      K.prop(pot.spoon, 2.2, { y: 0, r: 0 }, 0.5, "power3.out");
+      K.rot(ch.Rarm, 2.75, -20, 0.4);
+      // 2.8-3.5 the foam hits the spoon and falls back
+      pot.foam.forEach((f, i) => tl.to(f, { attr: { r: 10, cy: -254 }, duration: 0.7, ease: "power2.out" }, 2.8 + (i % 3) * 0.04));
+      pot.drips.forEach((d) => tl.to(d, { attr: { height: 0 }, duration: 0.5, ease: "power2.in" }, 2.85));
+      K.spark(stage, 600, 960, 3.45, 1.15);
+      K.face(ch, "happy", 3.55);
+      K.rot(ch.Larm, 3.55, -20, 0.4); K.rot(ch.Lfore, 3.55, 0, 0.4);
+
+      const nt = K.note(stage, 470, 450, -3, "#2", ["spoon stops", "boil-over"], 0.2, { fill: C.white, w: 400, size: 48 });
+      K.noteOut(nt, 1.3);
+      K.noteIn(nt, 4.3);
+
+      K.cam(cam, 1.45, 600, 1080, 1.62, 0.8, "power2.inOut");
+      K.cam(cam, 3.9, 540, 1000, 1.28, 1.3, "power2.inOut");
+
+      tl.set({}, {}, DUR);
+      window.__timelines["stove"] = tl;
+    })();
+  </script>
+</template>

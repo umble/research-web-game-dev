@@ -1,0 +1,63 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ead6;
+    }
+    #hook-world,
+    #hook-svg {
+      position: absolute;
+      inset: 0;
+    }
+    #hook-svg text {
+      font-family: "Archivo Black", sans-serif;
+    }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+    <div id="hook-world">
+      <svg id="hook-svg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+    </div>
+  </div>
+  <script>
+    (function () {
+      /* Hook, 3 s: frame 0 already shows the struggle with a jammed jar. */
+      const DUR = 3;
+      const tl = gsap.timeline({ paused: true });
+      const svg = document.getElementById("hook-svg");
+      const K = Rig.make("hook-", svg, tl, DUR), C = K.C;
+      const stage = K.G({}, svg);
+      const cam = K.camera(stage, document.getElementById("hook-world"), 540, 940, 1.16);
+
+      K.kitchen(stage, { windowX: 660, clockX: 860, plantX: 110 });
+      const ch = K.character(stage, 470, 1641, 1.5, { shirt: C.coral, pants: C.navy, seed: 1 });
+      K.counter(stage, 1320);
+      const jar = K.jarProp(stage, 720, 1320, 1.3);
+      jar.bandEl.setAttribute("opacity", 0);
+
+      // struggle pose at frame 0: both hands on the jar, face worried
+      ch.Rarm.r = -128; ch.Rarm.apply(); ch.Rfore.r = 10; ch.Rfore.apply();
+      ch.Larm.r = -78; ch.Larm.apply(); ch.Lfore.r = 6; ch.Lfore.apply();
+      ch.torso.r = 4; ch.torso.apply();
+      K.setFace(ch, "worried");
+      K.idle(ch, 0);
+      // twist attempts: forearm jerks, the lid wobbles, nothing opens
+      tl.to(ch.Rfore, { r: 34, duration: 0.18, ease: "power2.inOut", yoyo: true, repeat: 7, onUpdate: ch.Rfore.apply }, 0.2);
+      tl.to(jar.lid, { r: 3, duration: 0.18, ease: "sine.inOut", yoyo: true, repeat: 7, onUpdate: jar.lid.apply }, 0.2);
+      // sweat drops
+      for (let i = 0; i < 3; i++) {
+        K.particle(stage, 360 + i * 30, 930 + i * 14, (g) => {
+          const d = K.PA("M 0 -14 C 8 0 8 10 0 12 C -8 10 -8 0 0 -14 Z", C.blue, g, { opacity: 0 });
+          K.drift(d, 0.15 + i * 0.35, { x: -30 - i * 8, y: 90, d: 1.1, peak: 0.9 });
+        });
+      }
+
+      K.note(stage, 430, 520, -4, null, ["5 hacks", "that work"], 0, { w: 400, size: 64 });
+
+      K.cam(cam, 0.35, 520, 1010, 1.3, 2.4, "power2.inOut");
+      tl.set({}, {}, DUR);
+      window.__timelines["hook"] = tl;
+    })();
+  </script>
+</template>

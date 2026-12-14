@@ -1,0 +1,90 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ead6;
+    }
+    #jar-world,
+    #jar-svg {
+      position: absolute;
+      inset: 0;
+    }
+    #jar-svg text {
+      font-family: "Archivo Black", sans-serif;
+    }
+  </style>
+  <div id="root" data-composition-id="jar" data-width="1080" data-height="1920">
+    <div id="jar-world">
+      <svg id="jar-svg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+    </div>
+  </div>
+  <script>
+    (function () {
+      /* Hack 1, 7 s: a rubber band round the lid gives grip; the jar opens. Same kitchen as the hook, closer. */
+      const DUR = 7;
+      const tl = gsap.timeline({ paused: true });
+      const svg = document.getElementById("jar-svg");
+      const K = Rig.make("jar-", svg, tl, DUR), C = K.C;
+      const stage = K.G({}, svg);
+      const cam = K.camera(stage, document.getElementById("jar-world"), 600, 1060, 1.42);
+
+      K.kitchen(stage, { windowX: 660, clockX: 860, plantX: 110 });
+      const ch = K.character(stage, 470, 1641, 1.5, { shirt: C.coral, pants: C.navy, seed: 1 });
+      K.counter(stage, 1320);
+      const jar = K.jarProp(stage, 720, 1320, 1.3);
+
+      // pose continues from the hook
+      ch.Rarm.r = -128; ch.Rarm.apply(); ch.Rfore.r = 10; ch.Rfore.apply();
+      ch.Larm.r = -78; ch.Larm.apply(); ch.Lfore.r = 6; ch.Lfore.apply();
+      ch.torso.r = 4; ch.torso.apply();
+      K.setFace(ch, "worried");
+      K.idle(ch, 0);
+
+      // 0.0-1.0 one more failed twist, then let go
+      tl.to(ch.Rfore, { r: 34, duration: 0.18, ease: "power2.inOut", yoyo: true, repeat: 3, onUpdate: ch.Rfore.apply }, 0);
+      K.rot(ch.Rarm, 1.0, -40, 0.4); K.rot(ch.Rfore, 1.0, -20, 0.4);
+      K.rot(ch.Larm, 1.0, -20, 0.4);
+      K.face(ch, "wow", 1.2);
+
+      // 1.3-2.0 the rubber band flies in and snaps onto the lid
+      jar.band.sx = 2.6; jar.band.sy = 2.6; jar.band.y = -320; jar.band.r = -25; jar.band.apply();
+      /* band flies in after the note has left */
+      jar.bandEl.setAttribute("opacity", 0);
+      tl.set(jar.bandEl, { attr: { opacity: 1 } }, 1.45);
+      K.prop(jar.band, 1.45, { sx: 1, sy: 1, y: 0, r: 0 }, 0.55, "back.out(1.6)");
+      tl.to(jar.band, { sy: 1.25, duration: 0.08, yoyo: true, repeat: 1, ease: "sine.inOut", onUpdate: jar.band.apply }, 2.0);
+
+      // 2.2-3.4 grab again and twist: this time it turns
+      K.rot(ch.Rarm, 2.2, -128, 0.4); K.rot(ch.Rfore, 2.2, 10, 0.4); K.rot(ch.Larm, 2.2, -78, 0.4);
+      K.face(ch, "worried", 2.3);
+      tl.to(ch.Rfore, { r: 40, duration: 0.3, ease: "power2.inOut", yoyo: true, repeat: 2, onUpdate: ch.Rfore.apply }, 2.7);
+      K.rot(jar.lid, 2.7, -40, 0.9, "power1.in");
+
+      // 3.6 the lid pops off; signature spark; happy face
+      K.prop(jar.lid, 3.6, { y: -150, r: -70 }, 0.45, "back.out(2)");
+      K.rot(ch.Rarm, 3.6, -150, 0.45, "back.out(2)");
+      K.spark(stage, 720, 990, 3.62, 1.2);
+      K.face(ch, "happy", 3.7);
+
+      // pickle smell rises from the open jar
+      for (let i = 0; i < 3; i++) {
+        K.particle(stage, 680 + i * 40, 1040, (g) => {
+          const s = K.LN("M 0 0 C -14 -20 14 -40 0 -60", C.leaf, 8, g, { opacity: 0 });
+          K.drift(s, 3.9 + i * 0.3, { y: -160, d: 1.6, peak: 0.7 });
+        });
+      }
+
+      const nt = K.note(stage, 470, 430, 3, "#1", ["rubber", "band grip"], 0.2, { fill: C.mint, w: 360, size: 52 });
+      K.noteOut(nt, 1.15);
+      K.noteIn(nt, 4.4);
+
+      // camera: hold -> push to the lid as the band lands -> hold -> ease back on the payoff
+      K.cam(cam, 1.35, 690, 1120, 1.72, 0.8, "power2.inOut");
+      K.cam(cam, 3.8, 590, 1000, 1.3, 1.4, "power2.inOut");
+      tl.set({}, {}, DUR);
+      window.__timelines["jar"] = tl;
+    })();
+  </script>
+</template>

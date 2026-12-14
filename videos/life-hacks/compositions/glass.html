@@ -1,0 +1,88 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ead6;
+    }
+    #glass-world,
+    #glass-svg {
+      position: absolute;
+      inset: 0;
+    }
+    #glass-svg text {
+      font-family: "Archivo Black", sans-serif;
+    }
+  </style>
+  <div id="root" data-composition-id="glass" data-width="1080" data-height="1920">
+    <div id="glass-world">
+      <svg id="glass-svg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const DUR = 7;
+      const tl = gsap.timeline({ paused: true });
+      const svg = document.getElementById("glass-svg");
+      const K = Rig.make("glass-", svg, tl, DUR), C = K.C;
+      const stage = K.G({}, svg);
+      const world = document.getElementById("glass-world");
+      /* Hack 5, 7 s: press a slice of bread on the floor to pick up tiny glass bits. */
+      const cam = K.camera(stage, world, 540, 1340, 1.24);
+      K.kitchen(stage, { counterY: 1000, windowX: 640, clockX: 300, plantX: 980, lampX: 1250 });
+      K.counter(stage, 1000);
+      // floor tiles
+      K.R(-500, 1500, 2080, 700, C.sand, 0, stage);
+      for (let x = -500; x < 1580; x += 120) K.R(x, 1500, 4, 700, C.sand2, 0, stage);
+      for (let y = 1500; y < 2200; y += 90) K.R(-500, y, 2080, 4, C.sand2, 0, stage);
+      K.R(-500, 1490, 2080, 14, K.sh(C.teal, 0.8), 0, stage);
+
+      // big shards stay; tiny bits sit in a group that lifts with the bread
+      [[380, 1640, 0], [700, 1610, 40], [820, 1700, -30], [300, 1740, 70]].forEach(([x, y, a]) => {
+        const g = K.G({ transform: `translate(${x},${y}) rotate(${a})` }, stage);
+        K.PA("M -40 0 L 0 -50 L 46 -6 L 10 22 Z", C.glass, g);
+        K.LN("M -30 -4 L 0 -40", C.white, 5, g);
+      });
+      const bitsPlace = K.G({ transform: "translate(0,0)" }, stage), bitsEl = K.G({}, bitsPlace), bits = K.J(bitsEl);
+      for (let i = 0; i < 14; i++) {
+        const bx = 455 + ((i * 47) % 185), by = 1702 + ((i * 13) % 18);
+        K.PA(`M ${bx - 12} ${by} L ${bx} ${by - 14} L ${bx + 13} ${by + 3} Z`, i % 2 ? C.glass : C.white, bitsEl, { stroke: C.blue, 'stroke-width': 2 });
+      }
+      // sparkles on the floor
+      for (let i = 0; i < 7; i++) {
+        const sx = 300 + ((i * 97) % 520), sy = 1600 + ((i * 41) % 140);
+        const s = K.PA(`M ${sx} ${sy - 14} L ${sx + 4} ${sy - 4} L ${sx + 14} ${sy} L ${sx + 4} ${sy + 4} L ${sx} ${sy + 14} L ${sx - 4} ${sy + 4} L ${sx - 14} ${sy} L ${sx - 4} ${sy - 4} Z`, C.white, stage);
+        K.twinkle(s, 0, i, 1.1);
+      }
+      // the cat's tail at the edge of frame
+      const tp = K.G({ transform: "translate(1010,1760)" }, stage), te = K.G({}, tp), tail = K.J(te);
+      K.LN("M 0 0 C -30 -60 30 -120 -10 -190", C.ink, 26, te);
+      K.sway(tail, 0, 14, 0.9);
+      // bread held by a hand from above
+      const bread = K.breadProp(stage, 545, 1694, 1.0);
+      K.R(-22, -640, 44, 380, C.skin, 20, bread.inner);
+      K.EL(0, -262, 40, 34, C.skin, bread.inner);
+      bread.bread.y = -1100; bread.bread.apply();
+
+      const nt = K.note(stage, 480, 1090, -4, "#5", ["bread grabs", "glass bits"], 0.45, { fill: C.white, w: 400, size: 48 });
+      K.noteOut(nt, 1.45);
+      K.cam(cam, 1.6, 545, 1560, 1.55, 0.7);
+      K.prop(bread.bread, 1.7, { y: 0 }, 0.5, "power2.out");
+      tl.to(bread.bread, { sy: 0.9, duration: 0.15, yoyo: true, repeat: 1, ease: "sine.inOut", onUpdate: bread.bread.apply }, 2.2);
+      K.prop(bread.bread, 2.85, { y: -380 }, 0.6, "power2.inOut");
+      K.prop(bits, 2.85, { y: -380 }, 0.6, "power2.inOut");
+      K.spark(stage, 545, 1240, 3.5, 1.15);
+      // the bread (with the bits) leaves frame so the returning note never covers it
+      K.prop(bread.bread, 4.0, { y: -1500 }, 0.55, "power2.in");
+      K.prop(bits, 4.0, { y: -1500 }, 0.55, "power2.in");
+      K.cam(cam, 3.8, 540, 1330, 1.24, 1.2);
+      K.noteIn(nt, 4.45);
+
+      K.slideIn(cam, 0);
+
+      tl.set({}, {}, DUR);
+      window.__timelines["glass"] = tl;
+    })();
+  </script>
+</template>
