@@ -1,0 +1,80 @@
+[
+ {
+  "id": "hook",
+  "text": "Susah dibuka lagi?",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+10%"
+ },
+ {
+  "id": "card",
+  "text": "Nih, lima trik kecil.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+10%"
+ },
+ {
+  "id": "t1a",
+  "text": "Tips satu: lilitkan karet di tutupnya.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+20%"
+ },
+ {
+  "id": "t1b",
+  "text": "Sekarang bisa diputar.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+15%"
+ },
+ {
+  "id": "t2a",
+  "text": "Tips dua: taruh sendok kayu di panci.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+20%"
+ },
+ {
+  "id": "t2b",
+  "text": "Busanya nggak meluap.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+15%"
+ },
+ {
+  "id": "t3a",
+  "text": "Tips tiga: bungkus kaleng pakai tisu basah.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+20%"
+ },
+ {
+  "id": "t3b",
+  "text": "Sekitar lima belas menit di freezer.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+15%"
+ },
+ {
+  "id": "t4a",
+  "text": "Tips empat: jepit kabel di tepi meja.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+20%"
+ },
+ {
+  "id": "t4b",
+  "text": "Kabelmu tetap rapi.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+15%"
+ },
+ {
+  "id": "t5a",
+  "text": "Tips lima: tekan roti ke pecahan kaca.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+25%"
+ },
+ {
+  "id": "t5b",
+  "text": "Serpihan kecil ikut terangkat.",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+15%"
+ },
+ {
+  "id": "outro",
+  "text": "Lima trik. Simpan buat nanti!",
+  "voice": "id-ID-GadisNeural",
+  "rate": "+15%"
+ }
+]

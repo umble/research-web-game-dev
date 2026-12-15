@@ -8,7 +8,8 @@ from scipy.signal import resample_poly
 LIB = os.environ.get('LIB', '/root/lemo-opuscar'); sys.path.insert(0, LIB)
 from core.audio.sfx import SR, t_, env_exp, bp, lp, hp, norm, brown, clack, whoosh, creak, thump, ding, pop, add, compress, limit
 D = os.path.dirname(os.path.abspath(__file__))
-E = json.load(open(os.path.join(D, 'events.json')))
+LANG = os.environ.get('LANG_FILM', 'en'); SUF = '' if LANG == 'en' else '_' + LANG
+E = json.load(open(os.path.join(D, f'events{SUF}.json')))
 DUR = E['dur']; N = int(round(DUR * SR)); EV = E['ev']; BEAT = 0.5
 rng = np.random.default_rng(51)
 def rs(y, a, b):
@@ -106,7 +107,7 @@ for e in EV:
 voice_env = np.zeros(N)
 for e in EV:
     if e['type'] != 'vo': continue
-    y, sr = sf.read(os.path.join(D, 'voices', e['id'] + '.wav'))
+    y, sr = sf.read(os.path.join(D, 'voices' + SUF, e['id'] + '.wav'))
     if y.ndim > 1: y = y.mean(1)
     y = rs(y, sr, SR)
     y = compress(norm(y, .9), thr=.3, ratio=3.0)
@@ -135,5 +136,5 @@ gate(fx, 39.98, 40.45)                                                 # room to
 
 mix = mus * .85 + fx * .9 + vo + amb
 mix = limit(mix, .95)
-sf.write(os.path.join(D, 'mix.wav'), mix.astype(np.float32), SR)
+sf.write(os.path.join(D, f'mix{SUF}.wav'), mix.astype(np.float32), SR)
 print('mix.wav', mix.shape, 'peak', float(np.abs(mix).max()))

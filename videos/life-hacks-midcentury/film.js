@@ -13,13 +13,21 @@ const COL = {
   paper: '#F3E7CF', ink: '#2B2320', accent: '#D9472B', hook: PAL.blueL, card: PAL.blueD,
   grounds: [PAL.teal, PAL.mustard, PAL.blue, PAL.avocado, '#EE9A84'],
 };
-const TIPS = [
-  { title: 'Rubber band', tag: 'Grip!', label: 'Rubber band grips the lid' },
-  { title: 'Wooden spoon', tag: 'No boil-over', label: 'Spoon keeps the foam down' },
-  { title: 'Wet paper towel', tag: '~15 min', label: 'Wet towel chills a can' },
-  { title: 'Binder clips', tag: 'Tidy', label: 'Clips hold your cables' },
-  { title: 'Slice of bread', tag: 'Tiny bits too', label: 'Bread lifts glass bits' },
-];
+const STR = {
+  en: { kicker: 'Little fixes', title: 'FIVE EVERYDAY TIPS', head: n => `TIP ${n} OF 5`, tips: [
+    { title: 'Rubber band', tag: 'Grip!', label: 'Rubber band grips the lid' },
+    { title: 'Wooden spoon', tag: 'No boil-over', label: 'Spoon keeps the foam down' },
+    { title: 'Wet paper towel', tag: '~15 min', label: 'Wet towel chills a can' },
+    { title: 'Binder clips', tag: 'Tidy', label: 'Clips hold your cables' },
+    { title: 'Slice of bread', tag: 'Tiny bits too', label: 'Bread lifts glass bits' }] },
+  id: { kicker: 'Trik kecil', title: 'LIMA TIPS SEHARI-HARI', head: n => `TIPS ${n} DARI 5`, tips: [
+    { title: 'Karet gelang', tag: 'Anti licin!', label: 'Karet bikin tutup nggak licin' },
+    { title: 'Sendok kayu', tag: 'Nggak meluap', label: 'Sendok tahan busa meluap' },
+    { title: 'Tisu basah', tag: '±15 menit', label: 'Tisu basah dinginkan kaleng' },
+    { title: 'Penjepit kertas', tag: 'Rapi', label: 'Penjepit merapikan kabel' },
+    { title: 'Sepotong roti', tag: 'Serpihan pun ikut', label: 'Roti angkat serpihan kaca' }] },
+};
+let LANG = 'en', TXT = STR.en, TIPS = STR.en.tips;
 // sections; `in` = how the section arrives
 const S = [
   { kind: 'hook', t0: 0, t1: 4 },
@@ -31,7 +39,7 @@ const S = [
   { kind: 'tip', i: 4, t0: 34, t1: 40, in: 'iris' },
   { kind: 'final', t0: 40, t1: 46, in: 'reverse' },
 ];
-const LINES = {
+const LINES_EN = {
   hook: [0.6, 'Stuck again?'], card: [4.2, 'Here are five little fixes.'],
   t1a: [10.2, 'Tip one. Put a rubber band round the lid.'], t1b: [13.6, 'Now it turns.'],
   t2a: [16.2, 'Tip two. Lay a wooden spoon across the pot.'], t2b: [19.2, 'The foam stays down.'],
@@ -39,6 +47,16 @@ const LINES = {
   t4a: [28.2, 'Tip four. Clip binder clips to the desk.'], t4b: [31.6, 'Your cables stay put.'],
   t5a: [34.1, 'Tip five. Press bread on broken glass.'], t5b: [37.3, 'It picks up the tiny bits.'],
   outro: [43.0, 'Five fixes. Save this for later.'],
+};
+// Indonesian: same slots; tip 5's line opens during its iris (J-cut) so it ends before the silence at 36.5
+const LINES_ID = {
+  hook: [0.6, 'Susah dibuka lagi?'], card: [4.2, 'Nih, lima trik kecil.'],
+  t1a: [10.2, 'Tips satu: lilitkan karet di tutupnya.'], t1b: [13.6, 'Sekarang bisa diputar.'],
+  t2a: [16.2, 'Tips dua: taruh sendok kayu di panci.'], t2b: [19.2, 'Busanya nggak meluap.'],
+  t3a: [22.2, 'Tips tiga: bungkus kaleng pakai tisu basah.'], t3b: [25.4, 'Sekitar lima belas menit di freezer.'],
+  t4a: [28.2, 'Tips empat: jepit kabel di tepi meja.'], t4b: [31.6, 'Kabelmu tetap rapi.'],
+  t5a: [33.82, 'Tips lima: tekan roti ke pecahan kaca.'], t5b: [37.3, 'Serpihan kecil ikut terangkat.'],
+  outro: [43.0, 'Lima trik. Simpan buat nanti!'],
 };
 let D = {}, V = [], SUBS = [], EVS = [];
 
@@ -48,8 +66,9 @@ const mix = (a, b, k) => { const A = hx(a), B = hx(b); return '#' + A.map((v, i)
 const tint = (c, k) => mix(c, '#FFFFFF', k), shade = (c, k) => mix(c, '#2B2320', k);
 
 // ------------------------------------------------------------------ timeline
-export function setup(durs) {
-  D = durs || {};
+export function setup(durs, lang = 'en') {
+  D = durs || {}; LANG = STR[lang] ? lang : 'en'; TXT = STR[LANG]; TIPS = TXT.tips;
+  const LINES = LANG === 'id' ? LINES_ID : LINES_EN;
   V = Object.entries(LINES).map(([id, [t, txt]]) => ({ id, t, text: txt, dur: D[id] ?? txt.split(/\s+/).length / 2.8 + 0.2 }));
   SUBS = V.map((v, i) => {
     const nx = V[i + 1], read = v.text.length / 15 + 1;
@@ -103,7 +122,7 @@ function subtitle(ctx, t) {
 // step header: ink badge + "TIP n OF 5" + slab title, slides in on twos
 function stepHeader(ctx, t, s) {
   const k = eo(seg(twos(t), s.t0 + 0.05, s.t0 + 0.4)); if (k <= 0) return;
-  const n = s.i + 1, title = TIPS[s.i].title, small = `TIP ${n} OF 5`;
+  const n = s.i + 1, title = TIPS[s.i].title, small = TXT.head(n);
   ctx.save(); ctx.translate(-(1 - k) * 700, 0);
   shape(ctx, ellipse(112, 398, 54, 54, 40), { fill: COL.ink, line: 0, seed: 700, grain: 0.1, off: [0, 0] });
   text(ctx, String(n), 112, 420, { font: '62px Slab', fill: COL.paper, align: 'center' });
@@ -314,12 +333,12 @@ function cardBase(ctx, t, final) {
 }
 function cardTitles(ctx, t, kk, kt, idp) {
   if (kk > 0) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 160 + 760 * eo(kk), H); ctx.clip();
-    text(ctx, 'Little fixes', 540, 400, { font: '700 104px Oleo', fill: COL.ink, plate: PAL.white, off: [6, 6], rot: -0.04, align: 'center', maxW: 760 }); ctx.restore();
-    if (kk >= 1) rec(idp + 'kicker', 'Little fixes', 230, 300, 850, 420); }
+    text(ctx, TXT.kicker, 540, 400, { font: '700 104px Oleo', fill: COL.ink, plate: PAL.white, off: [6, 6], rot: -0.04, align: 'center', maxW: 760 }); ctx.restore();
+    if (kk >= 1) rec(idp + 'kicker', TXT.kicker, 230, 300, 850, 420); }
   if (kt > 0) { ctx.save(); ctx.translate(540, 470); ctx.scale(kt, kt); ctx.translate(-540, -470);
-    const f = fit(ctx, 'FIVE EVERYDAY TIPS', '{px}px Slab', 66, 820, 1, 44);
+    const f = fit(ctx, TXT.title, '{px}px Slab', 66, 820, 1, 44);
     text(ctx, f.lines[0], 540, 490, { font: f.font, fill: COL.ink, plate: COL.accent, off: [5, 4], align: 'center' }); ctx.restore();
-    if (kt >= 1) rec(idp + 'title', 'FIVE EVERYDAY TIPS', 130, 430, 950, 500); }
+    if (kt >= 1) rec(idp + 'title', TXT.title, 130, 430, 950, 500); }
 }
 function sceneCard(ctx, t, s) {
   cardBase(ctx, t, false);

@@ -4,3 +4,6 @@ music/stems/
 music/score.wav
 mix.wav
 fonts/*.ttf
+voices_id/*.wav
+voices_id/.cache/
+mix_id.wav
