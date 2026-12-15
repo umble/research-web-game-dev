@@ -1,5 +1,6 @@
 # Deploy a release of the game to GitHub Pages: https://umble.github.io/research-web-game-dev/
-# Runs when a GitHub release is published, or by hand from the Actions tab for a given release tag.
+# Runs when a GitHub release is published (prereleases are skipped), or by hand from the Actions
+# tab for a given release tag.
 # The release's code must pass the CI checks, and its tag must match the version in package.json.
 name: Deploy to GitHub Pages
 
@@ -24,19 +25,30 @@ concurrency:
 jobs:
   tag:
     name: Check the release tag
+    # A prerelease would replace the one live site, so only full releases deploy by themselves.
+    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
+      # The commit the tag points at: every later job uses it, so the code checked is the code deployed.
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
-      - id: tag
+      - name: Tag looks like a release tag
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9A-Za-z.+-]+$ ]]; then
+            echo "\"$TAG\" isn't a release tag such as v0.1.1." >&2
+            exit 1
+          fi
 
+      # refs/tags/ so that only a tag is accepted, not a branch with a tag-like name.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.tag.outputs.tag }}
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
         with:
@@ -44,15 +56,17 @@ jobs:
 
       - name: Release tag matches package.json
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: node scripts/check-release-tag.mjs "$TAG"
 
   checks:
     needs: tag
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ needs.tag.outputs.tag }}
+      ref: ${{ needs.tag.outputs.sha }}
 
+  # Builds again rather than reusing the checks' build: a called workflow's files would need
+  # passing between workflows, and the build takes seconds.
   build:
     name: Build the site
     needs: [tag, checks]
@@ -61,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.tag.outputs.tag }}
+          ref: ${{ needs.tag.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:
