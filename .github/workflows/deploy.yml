@@ -1,0 +1,108 @@
+# Deploy a release of the game to GitHub Pages: https://umble.github.io/research-web-game-dev/
+# Runs when a GitHub release is published (prereleases are skipped), or by hand from the Actions
+# tab for a given release tag.
+# The release's code must pass the CI checks, and its tag must match the version in package.json.
+name: Deploy to GitHub Pages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to deploy, such as v0.1.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer one waits rather than cancelling one that's publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Check the release tag
+    # A prerelease would replace the one live site, so only full releases deploy by themselves.
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # The commit the tag points at: every later job uses it, so the code checked is the code deployed.
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Tag looks like a release tag
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9A-Za-z.+-]+$ ]]; then
+            echo "\"$TAG\" isn't a release tag such as v0.1.1." >&2
+            exit 1
+          fi
+
+      # refs/tags/ so that only a tag is accepted, not a branch with a tag-like name.
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Release tag matches package.json
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: node scripts/check-release-tag.mjs "$TAG"
+
+  checks:
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.tag.outputs.sha }}
+
+  # Builds again rather than reusing the checks' build: a called workflow's files would need
+  # passing between workflows, and the build takes seconds.
+  build:
+    name: Build the site
+    needs: [tag, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.tag.outputs.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx vite build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
