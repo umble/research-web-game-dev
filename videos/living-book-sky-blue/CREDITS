@@ -1,0 +1,19 @@
+The Living Book · 1 — "Why Is the Sky Blue?" — asset sources & licences
+
+Artwork   Characters, pop-ups, pages, props and lettering are drawn procedurally in code (kids.js, props.js,
+          sets.js, hud.js, main.js). No generated images. The two kids follow the user-supplied model sheet.
+          The paper pop-up engine (lib.js, paper.js, cutmesh.js, book.js, art.js, post.js) is copied from the
+          Lemo-Opuscar library's paper-pop-up style (MIT). three.js (MIT) renders the scene; lighting uses
+          three.js RoomEnvironment plus a painted room panorama.
+3D props  Poly Haven, CC0: "Walnut" wood texture (desk), "Desk Lamp Arm 01", "Tea Set 01".
+Music     Original score generated in code (music/score.py), played on CC0 samples:
+          VS Chamber Orchestra: Community Edition and Versilian Community Sample Library (Versilian Studios):
+          glockenspiel, pizzicato violins and cellos, clarinet, suspended cymbal. The music box is a physical
+          model (pluck.py); brushes are synthesized. No CC BY material.
+Sound FX  Synthesized in code (mix.py + the library's core/audio/sfx.py): paper pops, page turns, strings,
+          bubble blips, room tone. No recorded samples.
+Voice     Narrator: Kokoro-82M TTS (kokoro-onnx), Apache-2.0, voice bf_emma, speed 0.92.
+          The kids speak in on-screen speech bubbles only.
+Fonts     Fredoka, Lilita One, IM Fell English — SIL Open Font License 1.1 (served from the library's core/fonts).
+Science   Rayleigh scattering, simplified for young viewers: short (blue/violet) wavelengths scatter most;
+          at sunset light crosses more air, so blue is scattered away and orange/red reach the eye.

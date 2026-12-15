@@ -1,0 +1,2 @@
+Music: original score generated in code (music/score.py); music box = physical model (pluck.py)
+Samples (CC0): VS Chamber Orchestra: Community Edition (Versilian Studios), Versilian Community Sample Library (Versilian Studios)

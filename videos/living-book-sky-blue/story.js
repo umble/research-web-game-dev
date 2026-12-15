@@ -19,16 +19,16 @@ export const VO = [
 // Kids' speech bubbles: [who, start, end, text]
 export const BUB = [
   ['girl', 8.1, 10.9, 'Why is the sky blue?'],
-  ['boy', 21.0, 22.5, 'Whoa!'],
-  ['girl', 36.75, 38.7, "It's raining blue!"],
-  ['boy', 46.25, 48.7, "So that's why sunsets are orange!"],
+  ['boy', 21.0, 23.0, 'Whoa!'],
+  ['girl', 36.75, 39.45, "It's raining blue!"],
+  ['boy', 46.1, 49.45, "That's why sunsets are orange!"],
 ];
 
 // Book mechanisms
 export const TURNS = [[11.55, 12.75], [22.5, 23.75], [38.75, 40.0], [48.75, 50.0]];   // page turns (leaf flight)
 export const SPREADS = 5;            // bedroom, sunlight, air, sunset, bedroom again
 export const CLOSE = [52.5, 53.75];  // the big book closes (thump on the second number)
-export const TITLE = [12.75, 15.6];  // title sign on strings
+export const TITLE = [12.75, 16.2];  // title sign on strings
 export const HIT = {
   sunTab: 15.625, beam: 16.25, strips: 18.75, air: 23.75, straight: 27.5, bounce: 28.75,
   hush: 32.1, fill: 33.125, rain: 33.2, sunset: 40.0, peel: 43.125, orange: 45.0, card: 54.375,

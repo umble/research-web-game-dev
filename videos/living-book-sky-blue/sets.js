@@ -131,17 +131,17 @@ export function buildSets(book) {
   ZP.forEach((pts, j) => { for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const r = popper(L, 2, S, Pr.strip(len, .0065, ['#3d9be0', '#8b4fd1'][j]), a[0], a[1], .058 + j * .001 + i * .0003, { pop: false }); r.m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); r.seg = i; r.col = j; ex.zig.push(r); } });
   // 3: sunset
-  ex.sun3 = popper(L, 3, S, Pr.sunDisc(.026, '#ffb347', '#ff7a3a', '#ff9a3a'), -.16, .15, .006, { pop: false });
+  ex.sun3 = popper(L, 3, S, Pr.sunDisc(.026, '#ffb347', '#ff7a3a', '#ff9a3a'), -.105, .15, .006, { pop: false });
   ex.tab3 = popper(L, 3, S, Pr.pullTab(.05), -.215, .2, .004, { pop: false });
   popper(L, 3, S, Pr.hillBand(.44, .06, '#7a4f9a', '#5e3a7e', 8), 0, 0, .014);
   popper(L, 3, S, Pr.hillBand(.44, .035, '#9a5f8f', '#7e4473', 9), 0, 0, .04);
   popper(L, 3, S, Pr.cottage(.045), .17, 0, .05);
   popper(L, 3, S, A.pine(.06, '#5e3a6e', '#4a2c58', 31), -.06, 0, .05, { sway: .02 });
   ex.path = [];
-  const PP = [[-.15, .035], [-.09, .038], [-.03, .036], [.03, .035], [.08, .033], [.125, .03]], PC = ['#fffbea', '#fff0b0', '#ffd77a', '#ffb347', '#ff8a3a', '#f0553a'];
+  const PP = [[-.095, .035], [-.06, .038], [-.025, .036], [.01, .035], [.04, .033], [.07, .03]], PC = ['#fffbea', '#fff0b0', '#ffd77a', '#ffb347', '#ff8a3a', '#f0553a'];
   for (let i = 0; i < PP.length - 1; i++) { const a = PP[i], b = PP[i + 1]; const r = popper(L, 3, S, Pr.strip(Math.hypot(b[0] - a[0], b[1] - a[1]) + .004, .011, PC[i + 1]), a[0], a[1], .1, { pop: false }); r.m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); ex.path.push(r); }
   ex.mols3 = [];
-  for (let i = 0; i < 9; i++) ex.mols3.push(popper(L, 3, S, Pr.molecule(.0045, 300 + i), -.14 + i * .033, .05 + (i % 3) * .016, .095 + (i % 2) * .012, { pop: false, d: .3 + i * .05 }));
+  for (let i = 0; i < 9; i++) ex.mols3.push(popper(L, 3, S, Pr.molecule(.0045, 300 + i), -.1 + i * .022, .05 + (i % 3) * .016, .095 + (i % 2) * .012, { pop: false, d: .3 + i * .05 }));
   return { L, H, ex, PP };
 }
 

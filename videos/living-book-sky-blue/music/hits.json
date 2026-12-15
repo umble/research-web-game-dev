@@ -1,0 +1,106 @@
+{
+ "bpm": 96,
+ "beat": 0.625,
+ "bar": 2.5,
+ "duration": 56.25,
+ "silences": [
+  [
+   32.1,
+   33.125
+  ]
+ ],
+ "hits": [
+  {
+   "t": 0.0,
+   "label": "music box theme"
+  },
+  {
+   "t": 5.0,
+   "label": "band in (F)"
+  },
+  {
+   "t": 10.0,
+   "label": "glow: rising glock arpeggio"
+  },
+  {
+   "t": 12.5,
+   "label": "SUNLIGHT: G major, brushes in"
+  },
+  {
+   "t": 15.625,
+   "label": "sun tab: clarinet pip"
+  },
+  {
+   "t": 18.75,
+   "label": "prism strip 1"
+  },
+  {
+   "t": 19.0625,
+   "label": "prism strip 2"
+  },
+  {
+   "t": 19.375,
+   "label": "prism strip 3"
+  },
+  {
+   "t": 19.6875,
+   "label": "prism strip 4"
+  },
+  {
+   "t": 20.0,
+   "label": "prism strip 5"
+  },
+  {
+   "t": 20.3125,
+   "label": "prism strip 6"
+  },
+  {
+   "t": 20.625,
+   "label": "prism strip 7"
+  },
+  {
+   "t": 21.0,
+   "label": "Whoa!"
+  },
+  {
+   "t": 22.5,
+   "label": "page turn: AIR, A minor"
+  },
+  {
+   "t": 28.75,
+   "label": "bounce: pizzicato doubles"
+  },
+  {
+   "t": 33.125,
+   "label": "FILL: A major, loudest hit"
+  },
+  {
+   "t": 36.75,
+   "label": "raining blue"
+  },
+  {
+   "t": 40.0,
+   "label": "SUNSET: F major, clarinet descends"
+  },
+  {
+   "t": 45.0,
+   "label": "orange arrives: warm Bbmaj7"
+  },
+  {
+   "t": 46.25,
+   "label": "sunsets are orange!"
+  },
+  {
+   "t": 50.0,
+   "label": "home: music box theme"
+  },
+  {
+   "t": 53.75,
+   "label": "book closes"
+  },
+  {
+   "t": 54.375,
+   "label": "card stays up: last note"
+  }
+ ]
+}

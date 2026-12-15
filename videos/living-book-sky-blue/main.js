@@ -158,7 +158,7 @@ addP(particles(new THREE.PlaneGeometry(.006, .0025), new THREE.MeshStandardMater
 // blue scattering away on the long sunset path
 addP(particles(new THREE.PlaneGeometry(.012, .004), wigBlue, 40, (i, t) => {
   const R = mulberry(i * 41 + 9), t0 = HIT.peel + R() * 2.0, life = 1.3, k = (t - t0) / life; if (k < 0 || k > 1 || t > FOLD[3]) return null;
-  const sx = lerp(-.14, .06, R()), a = Math.PI * (.15 + R() * .7);
+  const sx = lerp(-.09, .03, R()), a = Math.PI * (.15 + R() * .7);
   return { x: sx + Math.cos(a) * .08 * eo(k), y: .036 + Math.sin(a) * .1 * eo(k), z: .1 + (R() - .5) * .04, rz: a + t * 3, s: 1 - k * .4 };
 }));
 // paper puffs when the kids pop in / out
@@ -173,7 +173,7 @@ const puffs = addP(particles(quad, new THREE.MeshBasicMaterial({ map: puffTex, t
 const blinkAt = t => { const p = t % 3.7; return p < .12 ? Math.sin(p / .12 * Math.PI) : 0; };
 const hop = (S, t, t0, h = .008, d = .38) => { const k = seg(t, t0, t0 + d); if (k > 0 && k < 1) S.y += 4 * h * k * (1 - k); const q = seg(t, t0 + d, t0 + d + .15); if (q > 0 && q < 1) { const s = Math.sin(q * Math.PI) * .18; S.sy *= 1 - s; S.sx *= 1 + s * .7; } };
 // spawn (pop in) and despawn per spread: [t in, t out, girl xz, boy xz]
-const PLACES = [[-1, TURNS[0][0] - .3, [-.021, .165], [.021, .165]], [13.0, TURNS[1][0] + .4, [-.11, .2], [.15, .215]], [24.0, TURNS[2][0] + .4, [-.055, .22], [.06, .225]], [40.3, TURNS[3][0] + .4, [.11, .205], [.175, .22]], [50.2, CLOSE[0] - .4, [-.021, .165], [.021, .165]]];
+const PLACES = [[-1, TURNS[0][0] - .3, [-.021, .165], [.021, .165]], [13.0, TURNS[1][0] + .4, [-.11, .2], [.15, .215]], [24.0, TURNS[2][0] + .4, [-.055, .22], [.06, .225]], [40.3, TURNS[3][0] + .4, [.062, .205], [.112, .22]], [50.2, CLOSE[0] - .4, [-.021, .165], [.021, .165]]];
 for (const [ti, , g, b] of PLACES) if (ti > 0) { PUFFS.push([ti, g[0], g[1]]); PUFFS.push([ti + .12, b[0], b[1]]); }
 function kidState(who, t) {
   const S = { vis: false, x: 0, y: 0, z: .2, face: 1, sx: 1, sy: 1, scale: 1, pose: { blink: blinkAt(t + (who === 'boy' ? 1.3 : 0)), mouth: 'smile' } }, P = S.pose, G = who === 'girl';
@@ -202,7 +202,7 @@ function kidState(who, t) {
   if (pl === 2) { // air
     const mx = Math.sin(t * 1.7 + (G ? 0 : 1)) * .5; P.look = [mx, -.9];
     if (t > HIT.bounce && t < HIT.hush) { P.eyes = 'wide'; P.mouth = G ? 'o' : 'grin'; P.look = [Math.sin(t * 4 + (G ? 0 : 2)) * .9, -.8]; }
-    if (t > HIT.hush && t < HIT.fill) { P.look = [0, -.9]; P.mouth = 'hmm'; }
+    if (t > HIT.hush && t < HIT.fill) { P.look = [0, -.9]; P.mouth = 'hmm'; if (G) P.hands = 'chin'; }
     if (t > HIT.fill) { P.eyes = 'happy'; P.mouth = 'open'; P.armL = P.armR = lerp(.2, 2.5, ss(seg(t, HIT.fill, HIT.fill + .2))); hop(S, t, HIT.fill, .012, .42); }
     if (t > HIT.fill + 1.2) { P.armL = P.armR = 1.6 + Math.sin(t * 6 + (G ? 0 : 1)) * .4; P.eyes = 'open'; P.look = [0, -.9]; }
     if (G && t > 36.6) { P.eyes = 'happy'; hop(S, t, 36.7, .006, .3); }
@@ -210,7 +210,7 @@ function kidState(who, t) {
   }
   if (pl === 3) { // sunset
     P.look = [-.9, -.2];
-    if (t > HIT.orange) { P.eyes = 'wide'; P.mouth = 'o'; }
+    if (t > HIT.orange) { P.eyes = 'wide'; P.mouth = 'o'; if (G && t < 47.2) P.hands = 'cheeks'; }
     if (!G && t > 46.1) { P.armL = P.armR = 2.3; P.eyes = 'happy'; P.mouth = 'open'; hop(S, t, 46.15, .01); }
     if (G && t > 47.2) { P.eyes = 'happy'; P.mouth = 'grin'; P.look = [.6, 0]; }
     return S;
@@ -229,9 +229,9 @@ const SH = [
   [[15.6, -.05, .12, .56, -.05, .11, .05, 40, 2.4], [18.0, -.03, .11, .56, -.03, .1, .05, 40, 2.4], [19.6, .08, .07, .52, .08, .07, .1, 40, 2.4], [22.5, .1, .07, .5, .1, .065, .12, 40, 2.4]],  // 7 sun → prism → rainbow
   [[22.5, -.2, .3, .8, 0, .08, .1, 46, 2.4], [23.9, -.06, .09, .46, 0, .12, .08, 44, 2.4], [32.1, .05, .085, .44, .03, .13, .08, 44, 2.4]],   // 8 page turn, then eye level among the molecules
   [[33.125, .14, .16, .8, 0, .13, .06, 46, 2.6], [38.75, .1, .14, .74, 0, .12, .06, 46, 2.6]],                                               // 9 the sky fills: wider 3/4
-  [[38.75, .2, .3, .8, 0, .08, .1, 46, 2.4], [40.0, -.01, .12, .52, -.01, .055, .08, 44, 2.4], [44.9, .0, .11, .5, .0, .05, .09, 44, 2.4]],          // 10 page turn, high view of the long path
-  [[44.9, .12, .055, .47, .13, .04, .2, 40, 2.5], [48.75, .125, .05, .42, .135, .04, .2, 40, 2.5]],                                          // 11 push in on the kids
-  [[48.75, .2, .3, .8, 0, .08, .1, 46, 2.4], [50.0, .0, .06, .44, 0, .06, .12, 42, 2.4], [52.4, .0, .07, .46, 0, .06, .12, 42, 2.4], [56.25, .0, .42, .76, 0, .03, .15, 38, 3.2]], // 12 home, close, crane up
+  [[38.75, .2, .3, .8, 0, .08, .1, 46, 2.4], [40.0, -.015, .12, .54, -.015, .055, .08, 44, 2.4], [44.9, -.005, .11, .52, -.005, .05, .09, 44, 2.4]],          // 10 page turn, high view of the long path
+  [[44.9, .08, .055, .47, .085, .04, .2, 40, 2.5], [48.75, .085, .05, .42, .087, .04, .2, 40, 2.5]],                                          // 11 push in on the kids
+  [[48.75, .2, .3, .8, 0, .08, .1, 46, 2.4], [50.0, .0, .06, .44, 0, .06, .12, 42, 2.4], [52.4, .0, .07, .46, 0, .06, .12, 42, 2.4], [54.2, .0, .42, .82, 0, .035, .15, 40, 3.2], [56.25, .0, .62, .95, 0, .03, .15, 38, 3.4]], // 12 home, close, crane up
 ];
 const SHOTS = SH.map(keys => ({ t0: keys[0][0], f: track(keys.map(k => [k[0], [...k.slice(1, 10), k[10] || 0]])) }));
 function camAt(t) { let s = SHOTS[0]; for (const S of SHOTS) if (t >= S.t0) s = S; const v = s.f(t); return { pos: new THREE.Vector3(v[0], v[1] + PG, v[2]), tgt: new THREE.Vector3(v[3], v[4] + PG, v[5]), fov: v[6], aper: v[7], focus: v[8] }; }
@@ -243,7 +243,7 @@ function lightsAt(t) {
   const s = spreadAt(t), closing = seg(t, CLOSE[0] - .5, CLOSE[1]);
   const col = new THREE.Color(SUNCOL[s]);
   const fill = s === 2 ? seg(t, HIT.fill, HIT.fill + .4) : 0, hush = s === 2 ? seg(t, HIT.hush, HIT.hush + .3) * (1 - fill) : 0;
-  return { sunI: (2.4 - hush * .7 + fill * .3) * (1 - closing * .8), sunCol: col, lampI: .25 + closing * .9 + (t > 5 && t < 7.5 ? .5 : 0), hemiI: .5 - closing * .2, envI: .35 };
+  return { sunI: (2.4 - hush * .7 + fill * .3) * (1 - closing * .8), sunCol: col, lampI: .25 + closing * .9 + (t > 5 && t < 7.5 ? .5 : 0), hemiI: .5 - closing * .2 + (t > 7.3 && t < 10.0 ? .9 : 0), envI: .35 };
 }
 
 // ---------- sound events (mix.py) ----------
@@ -266,12 +266,12 @@ EV.sort((a, b) => a.t - b.t);
 window.EV = EV; window.DUR = DUR;
 
 // ---------- sky card that stays up ----------
-const card = new THREE.Group(); { const m = cutMesh(Pr.skyCard(.06)); card.add(m); card.position.set(.12, 2 * PG + .0004, .255); card.rotation.y = -.25; book.stage.add(card); }
+const card = new THREE.Group(); { const m = cutMesh(Pr.skyCard(.06)); card.add(m); card.position.set(0, 2 * PG + .0004, .30); book.stage.add(card); }
 
 // ---------- render ----------
 const tmpV = new THREE.Vector3();
 function toScreen(v) { const p = v.clone().project(cam); if (p.z > 1) return null; return [(p.x * .5 + .5) * W, (-p.y * .5 + .5) * H]; }
-let BOXES = [], SKIP3D = false;
+let BOXES = [], SKIP3D = false; const TEXTONLY = new URLSearchParams(location.search).has('textonly');   // ?textonly=1: readcheck, no 3D drawing
 window.render = function (t) {
   // book: open from the start; closes at the end
   const cl = eio(seg(t, CLOSE[0], CLOSE[1]));
@@ -331,7 +331,7 @@ window.render = function (t) {
   post.vig.uniforms.warm.value = .1; post.bloom.strength = .2 + gOn * .25;
   for (const p of PS) p.userData.update(t);
   scene.updateMatrixWorld(true);
-  if (!SKIP3D) post.composer.render();
+  if (!SKIP3D && !TEXTONLY) post.composer.render();
   // overlay
   OX.clearRect(0, 0, W, H); BOXES = [];
   const an = {}; for (const k of [girl, boy]) if (KS[k.who].vis) an[k.who] = toScreen(k.head(tmpV, KS[k.who].pose.sit));

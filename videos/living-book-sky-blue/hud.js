@@ -31,7 +31,7 @@ export function drawSubs(x, t, dur, boxes) {
     x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 16;
     for (const l of lines) { x.lineWidth = 9; x.strokeStyle = 'rgba(40,24,16,.85)'; x.strokeText(l, 540, y); x.fillStyle = '#fffaf0'; x.fillText(l, 540, y); y += LH; }
     x.restore();
-    if (boxes && a > .99) { const w = Math.max(...lines.map(l => { x.font = '500 44px Fredoka'; return x.measureText(l).width; })); boxes.push({ id: 'sub_' + id, text: en, x0: 540 - w / 2, y0: SAFE_BOT - 14 - 44 - (lines.length - 1) * LH, x1: 540 + w / 2, y1: SAFE_BOT - 2 }); }
+    // subtitles are not reported in TEXTS: their hold comes from the .srt (readcheck rule)
   }
 }
 

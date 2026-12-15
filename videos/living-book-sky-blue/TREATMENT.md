@@ -66,7 +66,7 @@ Moves used (8): push along a fold, pull back, reverse shot, push-in, descending 
 | 37.5 | page turn: the sunset spread | | page swish |
 | 38.1 | the sun tab lowers the sun to the horizon; the light path gets longer | N8 "At sunset, light travels a long way through the air." | tab slide, clarinet descends |
 | 41.25 | blue strips peel off on the way; orange and red reach the kids | N9 "The blue bounces away, and orange and red reach us." | warm chord shift |
-| 43.1 | | boy: "So that's why sunsets are orange!" | blips |
+| 43.1 | | boy: "That's why sunsets are orange!" | blips |
 | 45.0 | pop home: the bedroom spread; the window blue again | | pop, page swish |
 | 46.25 | | N10 "Close the book… but keep wondering." | music thins to the music box |
 | 48.75 | the big book closes; pieces fold in reverse | | folds, spine creak, closing thump |
