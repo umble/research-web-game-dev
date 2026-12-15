@@ -1,0 +1,38 @@
+# Type check, test (including the check that every Obstacle Pattern and Level can be passed) and build.
+# Runs on every pull request and on pushes to main and development; other workflows,
+# such as the deploy, run the same checks by calling this one.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, development]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Type check, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      # vite build directly: npm run build would run the type check again.
+      - name: Build
+        run: npx vite build
