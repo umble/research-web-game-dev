@@ -1,0 +1,2 @@
+Music: "Five Little Fixes", original score generated in code (music/score.py)
+Samples (CC0): Karoryfer Samples / sfzinstruments, VS Chamber Orchestra: Community Edition (Versilian Studios), Versilian Community Sample Library (Versilian Studios)

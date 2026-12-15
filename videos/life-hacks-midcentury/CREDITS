@@ -1,0 +1,13 @@
+Five Little Fixes — asset sources & licences
+
+Artwork   All hands, props, rooms and lettering drawn procedurally in code (engine/, film.js). No generated images.
+          engine/toon.js and engine/chars.js are copied from the Lemo-Opuscar library's midcentury-toon style (MIT).
+Music     Original score generated in code (music/score.py), played on CC0 samples:
+          Karoryfer Samples / sfzinstruments, VS Chamber Orchestra: Community Edition and Versilian Community
+          Sample Library (Versilian Studios). Brushes and finger snaps are synthesized. No CC BY material.
+Sound FX  Synthesized in code (mix.py + the library's core/audio/sfx.py). No recorded samples.
+Voice     Kokoro-82M TTS (kokoro-onnx), Apache-2.0, voice af_sarah, speed 0.95.
+Fonts     Oleo Script (Soytutype), Alfa Slab One (JM Solé), Jost (indestructible type*), SIL Open Font License 1.1.
+          Not kept in git: tools/fonts.sh fetches them.
+Style     Grammar learned from 1950s limited animation and classroom "handy hints" films. No character, design,
+          lettering or music from any of them is reproduced. No real brand or product appears.

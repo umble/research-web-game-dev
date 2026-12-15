@@ -1,0 +1,6 @@
+out/
+voices/*.wav
+music/stems/
+music/score.wav
+mix.wav
+fonts/*.ttf

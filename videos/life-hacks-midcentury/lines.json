@@ -1,0 +1,15 @@
+[
+ {"id":"hook","text":"Stuck again?","voice":"af_sarah","speed":0.95},
+ {"id":"card","text":"Here are five little fixes.","voice":"af_sarah","speed":0.95},
+ {"id":"t1a","text":"Tip one. Put a rubber band round the lid.","asr":"Tip 1. Put a rubber band round the lid.","voice":"af_sarah","speed":0.95},
+ {"id":"t1b","text":"Now it turns.","voice":"af_sarah","speed":0.95},
+ {"id":"t2a","text":"Tip two. Lay a wooden spoon across the pot.","asr":"Tip 2. Lay a wooden spoon across the pot.","voice":"af_sarah","speed":0.95},
+ {"id":"t2b","text":"The foam stays down.","voice":"af_sarah","speed":0.95},
+ {"id":"t3a","text":"Tip three. Wrap a can in a wet paper towel.","asr":"Tip 3. Wrap a can in a wet paper towel.","voice":"af_sarah","speed":0.95},
+ {"id":"t3b","text":"About fifteen minutes in the freezer.","asr":"About 15 minutes in the freezer.","voice":"af_sarah","speed":0.95},
+ {"id":"t4a","text":"Tip four. Clip binder clips to the desk.","asr":"Tip 4. Clip binder clips to the desk.","voice":"af_sarah","speed":0.95},
+ {"id":"t4b","text":"Your cables stay put.","voice":"af_sarah","speed":0.95},
+ {"id":"t5a","text":"Tip five. Press bread on broken glass.","asr":"Tip 5. Press bread on broken glass.","voice":"af_sarah","speed":0.95},
+ {"id":"t5b","text":"It picks up the tiny bits.","voice":"af_sarah","speed":0.95},
+ {"id":"outro","text":"Five fixes. Save this for later.","voice":"af_sarah","speed":0.95}
+]

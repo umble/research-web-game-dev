@@ -1,0 +1,134 @@
+{
+ "bpm": 120,
+ "beat": 0.5,
+ "bar": 2.0,
+ "duration": 46.0,
+ "silences": [
+  [
+   0,
+   1.95
+  ],
+  [
+   36.49,
+   37.0
+  ],
+  [
+   39.99,
+   40.49
+  ]
+ ],
+ "hits": [
+  {
+   "t": 2.0,
+   "label": "snaps start"
+  },
+  {
+   "t": 4.0,
+   "label": "band in: Fmaj7"
+  },
+  {
+   "t": 6.0,
+   "label": "woodblock title"
+  },
+  {
+   "t": 7.0,
+   "label": "stamp 1 vib arp"
+  },
+  {
+   "t": 7.5,
+   "label": "stamp 2 vib arp"
+  },
+  {
+   "t": 8.0,
+   "label": "stamp 3 vib arp"
+  },
+  {
+   "t": 8.5,
+   "label": "stamp 4 vib arp"
+  },
+  {
+   "t": 9.0,
+   "label": "stamp 5 vib arp"
+  },
+  {
+   "t": 10.0,
+   "label": "TIP 1 chord Fmaj7"
+  },
+  {
+   "t": 12.5,
+   "label": "band snap: woodblock"
+  },
+  {
+   "t": 13.5,
+   "label": "lid turns: celesta"
+  },
+  {
+   "t": 16.0,
+   "label": "TIP 2 chord Gm7"
+  },
+  {
+   "t": 19.0,
+   "label": "spoon tap"
+  },
+  {
+   "t": 22.0,
+   "label": "TIP 3 chord Am7"
+  },
+  {
+   "t": 24.0,
+   "label": "freezer thunk: soft cymbal"
+  },
+  {
+   "t": 27.0,
+   "label": "ding: celesta"
+  },
+  {
+   "t": 28.0,
+   "label": "TIP 4 chord Bbmaj7"
+  },
+  {
+   "t": 30.5,
+   "label": "clip 1: woodblock"
+  },
+  {
+   "t": 31.0,
+   "label": "clip 2: woodblock"
+  },
+  {
+   "t": 31.5,
+   "label": "clip 3: woodblock"
+  },
+  {
+   "t": 34.0,
+   "label": "TIP 5 chord C9"
+  },
+  {
+   "t": 37.0,
+   "label": "BREAD PRESS: band back in"
+  },
+  {
+   "t": 40.5,
+   "label": "tick 1: Fmaj7"
+  },
+  {
+   "t": 41.0,
+   "label": "tick 2: Gm7"
+  },
+  {
+   "t": 41.5,
+   "label": "tick 3: Am7"
+  },
+  {
+   "t": 42.0,
+   "label": "tick 4: Bbmaj7"
+  },
+  {
+   "t": 42.5,
+   "label": "tick 5: C9"
+  },
+  {
+   "t": 43.0,
+   "label": "final: Dm9 -> Fmaj9 (payoff)"
+  }
+ ]
+}
