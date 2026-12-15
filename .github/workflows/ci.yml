@@ -8,6 +8,11 @@ on:
   push:
     branches: [main, development]
   workflow_call:
+    inputs:
+      ref:
+        description: The branch, tag or commit to check. Defaults to the commit the calling run is for.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -19,6 +24,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@v4
         with:

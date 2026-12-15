@@ -1,0 +1,94 @@
+# Deploy a release of the game to GitHub Pages: https://umble.github.io/research-web-game-dev/
+# Runs when a GitHub release is published, or by hand from the Actions tab for a given release tag.
+# The release's code must pass the CI checks, and its tag must match the version in package.json.
+name: Deploy to GitHub Pages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to deploy, such as v0.1.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer one waits rather than cancelling one that's publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Check the release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Release tag matches package.json
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: node scripts/check-release-tag.mjs "$TAG"
+
+  checks:
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.tag.outputs.tag }}
+
+  build:
+    name: Build the site
+    needs: [tag, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx vite build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
