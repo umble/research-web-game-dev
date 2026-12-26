@@ -70,15 +70,38 @@ export interface WorldView {
   dispose(): void;
 }
 
-export function createWorldView({ track, obstacles, coins, powerUps, finishLine }: WorldLayout, tuning: Tuning): WorldView {
+/** How the scene is drawn. */
+export interface WorldViewOptions {
+  /** Whether the sun casts shadows. The renderer's shadow map must be on to see them. */
+  shadows?: boolean;
+}
+
+/** How far around the Runner shadows are drawn, in metres. */
+const SHADOW_RANGE = 30;
+/** Where the sun sits relative to the Runner. */
+const SUN_OFFSET = new THREE.Vector3(10, 20, 8);
+
+export function createWorldView(
+  { track, obstacles, coins, powerUps, finishLine }: WorldLayout,
+  tuning: Tuning,
+  { shadows = false }: WorldViewOptions = {},
+): WorldView {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8ec5ff");
   scene.fog = new THREE.Fog("#8ec5ff", 60, 220);
 
   scene.add(new THREE.HemisphereLight("#ffffff", "#445566", 1.2));
   const sun = new THREE.DirectionalLight("#ffffff", 1.5);
-  sun.position.set(5, 10, 4);
+  sun.position.copy(SUN_OFFSET);
   scene.add(sun);
+  scene.add(sun.target);
+  if (shadows) {
+    // The shadow camera covers only the area round the Runner, so the sun follows it (in `update`).
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, far: 100 });
+    sun.shadow.bias = -0.0005;
+  }
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(4000, 4000),
@@ -86,17 +109,22 @@ export function createWorldView({ track, obstacles, coins, powerUps, finishLine 
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -3;
+  ground.receiveShadow = shadows;
   scene.add(ground);
 
   const gaps: Range[] = obstacles.filter((o) => o.kind === "gap").map((o) => [o.distance, o.distance + o.depth]);
   const solid = subtractRanges([[0, track.length]], gaps);
-  scene.add(createTrackMesh(track, solid));
+  const trackMesh = createTrackMesh(track, solid);
+  trackMesh.receiveShadow = shadows;
+  scene.add(trackMesh);
   scene.add(createMarkers(track, gaps));
   scene.add(createSideWalls(track));
   scene.add(createOpenEdgeLines(track, solid));
   const obstacleMeshes = obstacles.map((obstacle) => {
     if (obstacle.kind === "gap") return null;
     const mesh = createObstacleMesh(track, obstacle, OBSTACLE_COLOURS[obstacle.kind]);
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = shadows;
     scene.add(mesh);
     return mesh;
   });
@@ -107,6 +135,7 @@ export function createWorldView({ track, obstacles, coins, powerUps, finishLine 
   const coinMaterial = new THREE.MeshStandardMaterial({ color: COIN_COLOUR, emissive: COIN_COLOUR, emissiveIntensity: 0.35, roughness: 0.4 });
   const coinMeshes = coins.map((coin) => {
     const mesh = new THREE.Mesh(coinGeometry, coinMaterial);
+    mesh.castShadow = shadows;
     mesh.position.copy(toVector(track, coin));
     scene.add(mesh);
     return mesh;
@@ -133,6 +162,7 @@ export function createWorldView({ track, obstacles, coins, powerUps, finishLine 
     new THREE.BoxGeometry(tuning.runnerWidth, 1, tuning.runnerWidth),
     new THREE.MeshStandardMaterial({ color: RUNNER_COLOUR }),
   );
+  runner.castShadow = shadows;
   scene.add(runner);
   const runnerMaterial = runner.material;
   const runnerColour = new THREE.Color(RUNNER_COLOUR);
@@ -198,6 +228,8 @@ export function createWorldView({ track, obstacles, coins, powerUps, finishLine 
       runner.lookAt(lookTarget);
 
       const feet = track.toWorld({ ...state, height: 0 });
+      sun.target.position.set(feet.position.x, feet.position.y, feet.position.z);
+      sun.position.copy(sun.target.position).add(SUN_OFFSET);
       cameraTarget.position.set(feet.position.x, feet.position.y, feet.position.z);
       cameraTarget.forward.set(feet.heading.x, feet.heading.y, feet.heading.z);
     },

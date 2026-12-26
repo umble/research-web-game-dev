@@ -1,4 +1,5 @@
 import type { RunResult } from "./run";
+import { browserStore, memoryStore, type KeyValueStorage, type Store } from "./storage";
 
 /** The version of the save data format. Bump it when the shape changes, and teach `load` to read the old one. */
 export const SAVE_VERSION = 1;
@@ -10,63 +11,20 @@ export interface SaveData {
 }
 
 /** Where progress is kept. The game uses browser storage, tests use memory, and a backend can replace either later. */
-export interface ProgressStore {
-  /** The saved data, or undefined when there is none (or it can't be read). */
-  load(): SaveData | undefined;
-  /** Replace the saved data with `data`. */
-  save(data: SaveData): void;
-  /** Forget the saved data. */
-  clear(): void;
-}
+export type ProgressStore = Store<SaveData>;
+
+export type { KeyValueStorage } from "./storage";
 
 /** A ProgressStore that lives only as long as the object, optionally starting from `initial`. */
 export function memoryProgressStore(initial?: SaveData): ProgressStore {
-  let saved = initial && copy(initial);
-  return {
-    load: () => saved && copy(saved),
-    save(data) {
-      saved = copy(data);
-    },
-    clear() {
-      saved = undefined;
-    },
-  };
+  return memoryStore(copy, initial);
 }
-
-/** The part of the browser's `Storage` (such as `localStorage`) that the browser-storage ProgressStore uses. */
-export type KeyValueStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const STORAGE_KEY = "runner-game.progress";
 
-/**
- * A ProgressStore kept in browser storage, so progress survives a page reload.
- * Storage that is blocked or full never stops the game: the progress just isn't kept.
- */
+/** A ProgressStore kept in browser storage, so progress survives a page reload. */
 export function browserProgressStore(storage: KeyValueStorage): ProgressStore {
-  return {
-    load() {
-      try {
-        const raw = storage.getItem(STORAGE_KEY);
-        return raw === null ? undefined : parseSaveData(JSON.parse(raw));
-      } catch {
-        return undefined;
-      }
-    },
-    save(data) {
-      try {
-        storage.setItem(STORAGE_KEY, JSON.stringify(data));
-      } catch {
-        // Not saved; the game carries on.
-      }
-    },
-    clear() {
-      try {
-        storage.removeItem(STORAGE_KEY);
-      } catch {
-        // Nothing to clear that we can reach.
-      }
-    },
-  };
+  return browserStore(storage, STORAGE_KEY, parseSaveData);
 }
 
 /** Save data read back from storage, or undefined when it isn't a version this game understands. */
