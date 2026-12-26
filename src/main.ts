@@ -1,32 +1,40 @@
 import * as THREE from "three";
 import { browserProgressStore, createProgression, memoryProgressStore, type ProgressStore } from "./core/progress";
 import { startRun, type Run } from "./core/run";
+import { browserSettingsStore, createSettings, memorySettingsStore, soundGain, type Settings, type SettingsStore } from "./core/settings";
 import { defaultTuning } from "./core/tuning";
 import { mergeKeyboardAndTouch } from "./input/input";
 import { isGameKey, noKeys, pressKey, releaseKey, takeInput, type KeyboardState } from "./input/keyboard";
 import { noTouch, takeTouchInput, touchEnd, touchMove, touchStart, type TouchPoint, type TouchState } from "./input/touch";
 import { levelById, levelOrder } from "./levels/levels";
+import { soundsFor } from "./audio/soundEffects";
+import { createSoundPlayer } from "./audio/soundPlayer";
 import { createChaseCamera } from "./render/cameraRig";
+import { graphicsOptions } from "./render/graphics";
 import { createHud, type HudAction } from "./render/hud";
 import { createWorldView, type WorldView } from "./render/worldView";
 import { initialScreen, transition, type Screen, type ScreenEvent } from "./ui/screens";
 
 const container = document.getElementById("app")!;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
 const tuning = defaultTuning;
+const settings = createSettings(settingsStore());
+const sounds = createSoundPlayer();
+sounds.setGain(soundGain(settings.current));
+applyGraphics();
 const progression = createProgression(levelOrder, progressStore());
 let screen: Screen = initialScreen;
 let levelId = progression.playLevel();
 let run: Run = startRun(levelById(levelId), { tuning });
-let world: WorldView = createWorldView(run, tuning);
+let world: WorldView = createWorldView(run, tuning, { shadows: renderer.shadowMap.enabled });
 const cameraRig = createChaseCamera(window.innerWidth / window.innerHeight);
 
 let keyboard: KeyboardState = noKeys;
 window.addEventListener("keydown", (e) => {
+  sounds.unlock();
   if (e.code === "Escape" && !e.repeat) {
     e.preventDefault();
     changeScreen({ type: "togglePause" });
@@ -71,6 +79,7 @@ function clearInput(): void {
   touchId = null;
 }
 window.addEventListener("resize", () => {
+  renderer.setPixelRatio(graphicsOptions(settings.current.graphics, window.devicePixelRatio).pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   cameraRig.camera.aspect = window.innerWidth / window.innerHeight;
   cameraRig.camera.updateProjectionMatrix();
@@ -85,13 +94,45 @@ function progressStore(): ProgressStore {
   }
 }
 
+/** Settings kept in browser storage, like progress; in memory only when the browser blocks storage. */
+function settingsStore(): SettingsStore {
+  try {
+    return browserSettingsStore(window.localStorage);
+  } catch {
+    return memorySettingsStore();
+  }
+}
+
+/** Set the renderer's resolution and shadows for the graphics quality. Returns whether shadows changed. */
+function applyGraphics(): boolean {
+  const options = graphicsOptions(settings.current.graphics, window.devicePixelRatio);
+  renderer.setPixelRatio(options.pixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const changed = renderer.shadowMap.enabled !== options.shadows;
+  renderer.shadowMap.enabled = options.shadows;
+  return changed;
+}
+
+/** Change settings from the Settings screen, and apply them straight away. */
+function changeSettings(changes: Partial<Settings>): void {
+  settings.change(changes);
+  sounds.setGain(soundGain(settings.current));
+  if (applyGraphics()) {
+    // Shadows are built into the scene's meshes and materials, so rebuild it.
+    world.dispose();
+    world = createWorldView(run, tuning, { shadows: renderer.shadowMap.enabled });
+    world.update(run, 0);
+  }
+  hud.showSettings(settings.current);
+}
+
 /** Start a fresh Run of a Level, building its scene if it isn't the one showing, with the camera snapped into place. */
 function startLevel(id: string): void {
   run = startRun(levelById(id), { tuning });
   if (id !== levelId) {
     world.dispose();
     levelId = id;
-    world = createWorldView(run, tuning);
+    world = createWorldView(run, tuning, { shadows: renderer.shadowMap.enabled });
   }
   world.update(run, 0);
   cameraRig.snap(world.cameraTarget);
@@ -122,7 +163,17 @@ function toScreenEvent(action: HudAction): ScreenEvent {
   }
 }
 
-const hud = createHud(container, tuning, { action: (action) => changeScreen(toScreenEvent(action)) });
+const hud = createHud(container, tuning, {
+  action: (action) => changeScreen(toScreenEvent(action)),
+  changeSettings,
+  resetProgress() {
+    progression.reset();
+    // Behind the menu, show the Level Play now opens.
+    startLevel(progression.playLevel());
+  },
+  interacted: () => sounds.unlock(),
+});
+hud.showSettings(settings.current);
 if (window.matchMedia("(pointer: coarse)").matches) hud.showTouchControls();
 startLevel(levelId);
 hud.showScreen(screen);
@@ -139,6 +190,7 @@ renderer.setAnimationLoop((now) => {
   const playing = screen.name === "playing";
   if (playing) {
     run.step(dt, mergeKeyboardAndTouch(fromKeys.input, fromTouch.input));
+    for (const sound of soundsFor(run.events)) sounds.play(sound);
     for (const event of run.events) {
       if (event.type === "failed") changeScreen({ type: "runFailed" });
       if (event.type === "finished") {

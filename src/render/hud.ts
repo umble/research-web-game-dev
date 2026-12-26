@@ -1,4 +1,5 @@
 import type { RunState } from "../core/run";
+import type { GraphicsQuality, Settings } from "../core/settings";
 import type { Tuning } from "../core/tuning";
 import type { Screen } from "../ui/screens";
 import { appVersion } from "../version";
@@ -12,6 +13,8 @@ export interface Hud {
   showScreen(screen: Screen): void;
   /** Show the on-screen pause button, for players without a keyboard. */
   showTouchControls(): void;
+  /** Show the current settings on the Settings screen. */
+  showSettings(settings: Readonly<Settings>): void;
 }
 
 /** A button the player pressed on one of the HUD's screens. */
@@ -21,6 +24,12 @@ export type HudAction = "play" | "settings" | "back" | "pause" | "resume" | "qui
 export interface HudCallbacks {
   /** The player pressed a button on one of the screens. */
   action(action: HudAction): void;
+  /** The player changed a setting. */
+  changeSettings(changes: Partial<Settings>): void;
+  /** The player confirmed resetting all progress. */
+  resetProgress(): void;
+  /** The player pressed something: a chance to start audio, which browsers only allow after a press. */
+  interacted(): void;
 }
 
 const css = `
@@ -50,6 +59,16 @@ const css = `
 .hud-menu .hud-buttons { flex-direction: column; min-width: 220px; }
 .hud-screen button { font-size: 22px; padding: 10px 32px; border: 0; border-radius: 8px; background: #ff7a1a; color: #fff; cursor: pointer; }
 .hud-screen button.secondary { background: #fff2; }
+.hud-settings-form { display: grid; grid-template-columns: auto auto; gap: 18px 24px; align-items: center; font-size: 20px; text-align: left; }
+.hud-settings-form input[type="checkbox"] { width: 24px; height: 24px; accent-color: #ff7a1a; }
+.hud-settings-form input[type="range"] { width: 200px; accent-color: #ff7a1a; }
+.hud-segmented { display: flex; gap: 8px; }
+.hud-screen .hud-segmented button { font-size: 18px; padding: 6px 18px; background: #fff2; }
+.hud-screen .hud-segmented button[aria-pressed="true"] { background: #ff7a1a; }
+.hud-screen button.danger { background: #c0392b; }
+.hud-reset-confirm { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.hud-reset-confirm[hidden], .hud-reset-done[hidden] { display: none; }
+.hud-reset-done { font-size: 18px; opacity: 0.8; }
 .hud-version { position: absolute; right: 16px; bottom: 12px; font-size: 14px; opacity: 0.6; }
 .hud-pause { position: absolute; top: 56px; right: 20px; display: none; width: 48px; height: 48px; border: 0; border-radius: 50%;
   background: #0006; color: #fff; font-size: 20px; pointer-events: auto; cursor: pointer; }
@@ -109,7 +128,28 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
     </div>
     <div class="hud-screen hud-settings" role="dialog" aria-label="Settings">
       <h1>Settings</h1>
-      <p>Sound, graphics and reset progress are coming soon.</p>
+      <div class="hud-settings-form">
+        <label for="hud-sound-on">Sound</label>
+        <input type="checkbox" id="hud-sound-on" class="hud-sound-on">
+        <label for="hud-volume">Volume</label>
+        <input type="range" id="hud-volume" class="hud-volume" min="0" max="100" step="5">
+        <span id="hud-graphics-label">Graphics</span>
+        <div class="hud-segmented" role="group" aria-labelledby="hud-graphics-label">
+          <button type="button" data-graphics="low">Low</button>
+          <button type="button" data-graphics="high">High</button>
+        </div>
+      </div>
+      <div class="hud-buttons">
+        <button type="button" class="secondary hud-reset">Reset progress</button>
+      </div>
+      <div class="hud-reset-confirm" role="alertdialog" aria-label="Reset progress?" hidden>
+        <p>Reset all progress? Your Stars and unlocked Levels will be lost.</p>
+        <div class="hud-buttons">
+          <button type="button" class="danger hud-reset-yes">Reset</button>
+          <button type="button" class="secondary hud-reset-no">Cancel</button>
+        </div>
+      </div>
+      <p class="hud-reset-done" role="status" hidden>Progress reset.</p>
       <div class="hud-buttons"><button type="button" class="secondary" data-action="back">Back</button></div>
     </div>`;
   container.appendChild(root);
@@ -133,6 +173,33 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
     button.addEventListener("click", () => callbacks.action(button.dataset.action as HudAction));
   }
   pauseButton.addEventListener("click", () => callbacks.action("pause"));
+  root.addEventListener("pointerdown", () => callbacks.interacted());
+
+  const soundOn = settings.querySelector<HTMLInputElement>(".hud-sound-on")!;
+  const volume = settings.querySelector<HTMLInputElement>(".hud-volume")!;
+  const graphicsButtons = [...settings.querySelectorAll<HTMLButtonElement>("[data-graphics]")];
+  const resetButton = settings.querySelector<HTMLButtonElement>(".hud-reset")!;
+  const resetConfirm = settings.querySelector<HTMLElement>(".hud-reset-confirm")!;
+  const resetDone = settings.querySelector<HTMLElement>(".hud-reset-done")!;
+  soundOn.addEventListener("change", () => callbacks.changeSettings({ soundOn: soundOn.checked }));
+  volume.addEventListener("input", () => callbacks.changeSettings({ volume: Number(volume.value) / 100 }));
+  for (const button of graphicsButtons) {
+    button.addEventListener("click", () => callbacks.changeSettings({ graphics: button.dataset.graphics as GraphicsQuality }));
+  }
+  /** Show the reset confirmation, or hide it again. */
+  function confirmingReset(confirming: boolean): void {
+    resetConfirm.hidden = !confirming;
+    resetButton.hidden = confirming;
+    if (confirming) resetDone.hidden = true;
+    (confirming ? resetConfirm.querySelector<HTMLButtonElement>(".hud-reset-no")! : resetButton).focus();
+  }
+  resetButton.addEventListener("click", () => confirmingReset(true));
+  settings.querySelector(".hud-reset-no")!.addEventListener("click", () => confirmingReset(false));
+  settings.querySelector(".hud-reset-yes")!.addEventListener("click", () => {
+    callbacks.resetProgress();
+    confirmingReset(false);
+    resetDone.hidden = false;
+  });
 
   let shownHealth = -1;
   let shownProgress = -1;
@@ -183,6 +250,11 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
         resultCoins.textContent = `Coins: ${result.coinsCollected} / ${result.coinsTotal}`;
         nextButton.hidden = screen.next === undefined;
       }
+      if (screen.name === "settings") {
+        resetConfirm.hidden = true;
+        resetButton.hidden = false;
+        resetDone.hidden = true;
+      }
       playing = screen.name === "playing";
       updatePauseButton();
       show(screens[screen.name]);
@@ -190,6 +262,12 @@ export function createHud(container: HTMLElement, tuning: HudTuning, callbacks: 
     showTouchControls() {
       touchControls = true;
       updatePauseButton();
+    },
+    showSettings(current) {
+      soundOn.checked = current.soundOn;
+      volume.value = String(Math.round(current.volume * 100));
+      volume.disabled = !current.soundOn;
+      for (const button of graphicsButtons) button.setAttribute("aria-pressed", String(button.dataset.graphics === current.graphics));
     },
   };
 }
